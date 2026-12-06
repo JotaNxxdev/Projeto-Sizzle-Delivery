@@ -1371,7 +1371,10 @@ h2 {
 }
 
 .admin-tab:hover {
-    color: var(--color-gray-800);
+    /* Essa barra é sempre escura (--color-ink), nos dois temas — por isso
+       usa branco fixo, não um token da escala neutra (que inverte de
+       significado entre tema claro/escuro). */
+    color: var(--color-gray-0);
 }
 
 .admin-tab:hover i {
@@ -1395,7 +1398,7 @@ h2 {
     height: 3px;
     border-radius: 3px 3px 0 0;
     background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-600));
-    box-shadow: 0 0 12px rgba(74, 222, 128, 0.6), 0 0 2px rgba(74, 222, 128, 0.9);
+    box-shadow: 0 0 12px rgba(234, 88, 12, 0.55), 0 0 2px rgba(234, 88, 12, 0.85);
     transition: left 0.28s cubic-bezier(0.65, 0, 0.35, 1), width 0.28s cubic-bezier(0.65, 0, 0.35, 1);
     pointer-events: none;
 }
@@ -2986,7 +2989,7 @@ textarea.ui-input-wrap-error {
     border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
-    background: rgba(10, 10, 11, 0.9);
+    background: color-mix(in srgb, var(--color-bg) 90%, transparent);
     backdrop-filter: blur(8px);
     z-index: 20;
 }
@@ -3075,7 +3078,7 @@ textarea.ui-input-wrap-error {
 
 .landing-toggle-btn-active {
     background: var(--color-brand-500);
-    color: #06240f;
+    color: var(--color-gray-0);
 }
 
 .landing-phone-frame {

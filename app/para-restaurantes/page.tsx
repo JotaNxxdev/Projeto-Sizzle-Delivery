@@ -16,11 +16,11 @@ function Logo({ size = 22 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
       <path
         d="M32 4C22 16 16 26 16 36a16 16 0 0 0 32 0c0-6-3-11-7-15 1 5-1 8-3 9 1-9-2-17-6-26z"
-        fill="#22c55e"
+        fill="var(--color-brand-500)"
       />
       <path
         d="M32 20c-5 8-8 13-8 18a8 8 0 0 0 16 0c0-3-1.5-5.5-3.5-7.5.5 2.5-.5 4-1.5 4.5.5-5-1-10.5-3-15z"
-        fill="#86efac"
+        fill="var(--color-brand-300)"
       />
     </svg>
   );
@@ -28,7 +28,7 @@ function Logo({ size = 22 }: { size?: number }) {
 
 function CheckIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-brand-500)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
       <path d="M20 6 9 17l-5-5" />
     </svg>
   );
@@ -233,8 +233,8 @@ export default function ParaRestaurantesPage() {
               },
             ].map((f) => (
               <div className="landing-feature-card" key={f.title}>
-                <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(34,197,94,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--color-brand-100)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--color-brand-600)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {f.icon}
                   </svg>
                 </div>
@@ -309,7 +309,7 @@ export default function ParaRestaurantesPage() {
             </div>
 
             <div className="landing-plan-card" style={{ borderColor: 'var(--color-brand-500)', position: 'relative' }}>
-              <span style={{ position: 'absolute', top: -11, left: 30, background: 'var(--color-brand-500)', color: '#06240f', fontSize: 11, fontWeight: 700, padding: '4px 12px', borderRadius: 999 }}>
+              <span style={{ position: 'absolute', top: -11, left: 30, background: 'var(--color-brand-500)', color: 'var(--color-gray-0)', fontSize: 11, fontWeight: 700, padding: '4px 12px', borderRadius: 999 }}>
                 Mais popular
               </span>
               <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-brand-400)', margin: '8px 0 12px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Profissional</h3>
@@ -407,7 +407,7 @@ function DemoForm() {
             Preencha os dados ao lado e a gente te chama em até 1 dia útil pra marcar uma demonstração com o seu próprio cardápio.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 10, maxWidth: 300 }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-brand-500)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3 5a2 2 0 0 1 2-2h3.28a1 1 0 0 1 .95.68l1.498 4.493a1 1 0 0 1-.502 1.21l-2.257 1.13a11 11 0 0 0 5.516 5.516l1.13-2.257a1 1 0 0 1 1.21-.502l4.493 1.498a1 1 0 0 1 .68.95V19a2 2 0 0 1-2 2h-1C9.716 21 3 14.284 3 6z" />
             </svg>
             <div>
