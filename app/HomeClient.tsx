@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Search, Star, UtensilsCrossed, Pizza, Beef, Fish } from 'lucide-react';
-import type { Restaurant } from '@/lib/types';
+import { MapPin, Search, Star, Sparkles, Plus, UtensilsCrossed, Pizza, Beef, Fish } from 'lucide-react';
+import type { MenuItem, Restaurant, SelectedOption } from '@/lib/types';
 import type { ActivePromotion } from '@/lib/promotions';
+import type { PopularMenuItem } from '@/lib/restaurants';
 import { formatCurrency } from '@/lib/format';
+import { useCart } from '@/contexts/CartContext';
 import FavoriteButton from '@/components/FavoriteButton';
 import EmptyState from '@/components/ui/EmptyState';
+import MenuItemOptionsModal from '@/components/MenuItemOptionsModal';
 
 const CATEGORIES = [
   { id: 'pizza', label: 'Pizzas', Icon: Pizza },
@@ -16,10 +19,61 @@ const CATEGORIES = [
   { id: 'brasileira', label: 'Brasileira', Icon: UtensilsCrossed },
 ];
 
-export default function HomeClient({ restaurants, promotions }: { restaurants: Restaurant[]; promotions: ActivePromotion[] }) {
+export default function HomeClient({
+  restaurants,
+  promotions,
+  popularItems,
+}: {
+  restaurants: Restaurant[];
+  promotions: ActivePromotion[];
+  popularItems: PopularMenuItem[];
+}) {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const { addItem } = useCart();
+  const [optionsModalPick, setOptionsModalPick] = useState<PopularMenuItem | null>(null);
+
+  // Restaurante com a melhor nota, aberto agora e com foto de verdade
+  // cadastrada (nunca o placeholder) — vira o banner de topo da home.
+  const heroRestaurant = useMemo(() => {
+    const candidates = restaurants.filter((r) => r.isOpenNow && !r.image.startsWith('/placeholder-'));
+    if (candidates.length === 0) return null;
+    return [...candidates].sort((a, b) => b.rating - a.rating)[0];
+  }, [restaurants]);
+
+  function addPopularToCart(pick: PopularMenuItem, selectedOptions: SelectedOption[], unitPrice: number) {
+    const { restaurant, item } = pick;
+    const cartItemId =
+      selectedOptions.length === 0
+        ? item.id
+        : `${item.id}:${selectedOptions
+            .map((o) => o.valueId)
+            .sort()
+            .join(',')}`;
+
+    addItem({
+      cartItemId,
+      menuItemId: item.id,
+      name: item.name,
+      price: unitPrice,
+      image: item.image,
+      restaurantId: restaurant.id,
+      restaurantName: restaurant.name,
+      deliveryFee: restaurant.deliveryFee,
+      onlinePaymentEnabled: restaurant.onlinePaymentEnabled,
+      minOrderValue: restaurant.minOrderValue,
+      selectedOptions,
+    });
+  }
+
+  function handleAddPopular(pick: PopularMenuItem) {
+    if (pick.item.optionGroups.length > 0) {
+      setOptionsModalPick(pick);
+      return;
+    }
+    addPopularToCart(pick, [], pick.item.price);
+  }
 
   useEffect(() => {
     const carousel = carouselRef.current;
@@ -76,6 +130,25 @@ export default function HomeClient({ restaurants, promotions }: { restaurants: R
       </header>
 
       <main className="app-main">
+        {heroRestaurant && (
+          <Link href={`/restaurants/${heroRestaurant.id}`} className="home-hero">
+            <img src={heroRestaurant.image} alt="" className="home-hero-bg" aria-hidden="true" />
+            <div className="home-hero-overlay" />
+            <div className="home-hero-content">
+              <span className="home-hero-badge">
+                <Sparkles size={13} aria-hidden="true" /> Favorito da semana
+              </span>
+              <h2>{heroRestaurant.name}</h2>
+              <p>
+                <Star className="rating-icon" size={14} fill="#f5b400" aria-hidden="true" /> {heroRestaurant.rating} •{' '}
+                {heroRestaurant.deliveryTime} •{' '}
+                {heroRestaurant.deliveryFee > 0 ? formatCurrency(heroRestaurant.deliveryFee) : 'Entrega grátis'}
+              </p>
+              <span className="ui-button ui-button-primary ui-button-sm home-hero-cta">Ver cardápio</span>
+            </div>
+          </Link>
+        )}
+
         <section className="category-list">
           {CATEGORIES.map((category) => (
             <div
@@ -114,6 +187,36 @@ export default function HomeClient({ restaurants, promotions }: { restaurants: R
           </section>
         )}
 
+        {popularItems.length > 0 && (
+          <section className="popular-section">
+            <h2>Peça de novo</h2>
+            <div className="popular-strip">
+              {popularItems.map((pick) => (
+                <div className="popular-card" key={`${pick.restaurant.id}:${pick.item.id}`}>
+                  <Link href={`/restaurants/${pick.restaurant.id}`} className="popular-card-media">
+                    <img src={pick.item.image} alt={pick.item.name} />
+                  </Link>
+                  <div className="popular-card-info">
+                    <p className="popular-card-name">{pick.item.name}</p>
+                    <p className="popular-card-restaurant">{pick.restaurant.name}</p>
+                    <div className="popular-card-footer">
+                      <span className="popular-card-price">{formatCurrency(pick.item.price)}</span>
+                      <button
+                        type="button"
+                        className="popular-card-add"
+                        aria-label={`Adicionar ${pick.item.name}`}
+                        onClick={() => handleAddPopular(pick)}
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="restaurant-list">
           <h2>Restaurantes Próximos</h2>
           <div className="restaurant-grid">
@@ -127,17 +230,13 @@ export default function HomeClient({ restaurants, promotions }: { restaurants: R
                   className="restaurant-card"
                   style={!restaurant.isOpenNow ? { opacity: 0.6 } : undefined}
                 >
-                  <div style={{ position: 'relative', flexShrink: 0 }}>
+                  <div className="restaurant-card-media">
                     <img src={restaurant.image} alt={restaurant.name} />
                     <FavoriteButton restaurantId={restaurant.id} />
+                    {!restaurant.isOpenNow && <span className="restaurant-card-closed">Fechado</span>}
                   </div>
                   <div className="card-info">
-                    <h3>
-                      {restaurant.name}
-                      {!restaurant.isOpenNow && (
-                        <span style={{ color: 'var(--color-danger)', fontWeight: 600, fontSize: 'var(--text-xs)' }}> (Fechado)</span>
-                      )}
-                    </h3>
+                    <h3>{restaurant.name}</h3>
                     <p className="details">
                       <Star className="rating-icon" size={14} fill="#f5b400" aria-hidden="true" /> {restaurant.rating} •{' '}
                       {restaurant.deliveryTime} •{' '}
@@ -150,6 +249,17 @@ export default function HomeClient({ restaurants, promotions }: { restaurants: R
           </div>
         </section>
       </main>
+
+      {optionsModalPick && (
+        <MenuItemOptionsModal
+          item={optionsModalPick.item}
+          onClose={() => setOptionsModalPick(null)}
+          onConfirm={(selectedOptions, unitPrice) => {
+            addPopularToCart(optionsModalPick, selectedOptions, unitPrice);
+            setOptionsModalPick(null);
+          }}
+        />
+      )}
     </div>
   );
 }
