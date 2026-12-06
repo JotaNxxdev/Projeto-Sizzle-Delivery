@@ -33,6 +33,28 @@ export default function HomeClient({
   const carouselRef = useRef<HTMLDivElement>(null);
   const { addItem } = useCart();
   const [optionsModalPick, setOptionsModalPick] = useState<PopularMenuItem | null>(null);
+  const [locationLabel, setLocationLabel] = useState<string | null>(null);
+
+  // Busca client-side (não no page.tsx, que é cacheado/ISR e compartilhado
+  // entre visitantes) — endereço é por usuário, nunca pode entrar nesse
+  // cache. Usa a mesma API que a tela de endereços já usa.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/addresses')
+      .then((res) => res.json())
+      .then((data: { addresses?: { label: string; street: string; streetNumber: string; isDefault: boolean }[] }) => {
+        if (cancelled) return;
+        const addresses = data.addresses ?? [];
+        const chosen = addresses.find((a) => a.isDefault) ?? addresses[0];
+        setLocationLabel(chosen ? `${chosen.street}, ${chosen.streetNumber}` : null);
+      })
+      .catch(() => {
+        if (!cancelled) setLocationLabel(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Restaurante com a melhor nota, aberto agora e com foto de verdade
   // cadastrada (nunca o placeholder) — vira o banner de topo da home.
@@ -114,7 +136,10 @@ export default function HomeClient({
       <header className="app-header">
         <div className="header-top">
           <img src="/logo-sizzle.svg" alt="Sizzle Logo" className="sizzle-logo-header" />
-          <MapPin className="location-icon" size={22} aria-hidden="true" />
+          <Link href="/profile/addresses" className="location-link">
+            <MapPin className="location-icon" size={18} aria-hidden="true" />
+            <span>{locationLabel ?? 'Selecionar endereço'}</span>
+          </Link>
         </div>
         <div className="search-bar-container">
           <Search className="search-icon" size={18} aria-hidden="true" />
