@@ -51,7 +51,10 @@ function mapRestaurant(row: RestaurantRow, ratingAverages: Map<string, RatingAve
     reviewCount: ratingInfo?.count ?? 0,
     deliveryTime: row.delivery_time,
     deliveryFee: Number(row.delivery_fee),
-    image: row.image_url ?? '',
+    // Sem foto cadastrada ainda vira placeholder, nunca <img src=""> (imagem
+    // quebrada visível pro cliente) — foi o que aconteceu na limpeza de
+    // base64 da migração 016.
+    image: row.image_url || '/placeholder-restaurant.svg',
     brandColor: row.brand_color,
     description: row.description,
     // Só oferece Pix se a loja tiver ativado E realmente tiver conectado
@@ -70,7 +73,7 @@ function mapRestaurant(row: RestaurantRow, ratingAverages: Map<string, RatingAve
         name: item.name,
         description: item.description ?? '',
         price: Number(item.price),
-        image: item.image_url ?? '',
+        image: item.image_url || '/placeholder-food.svg',
         category: item.category,
         optionGroups: [], // preenchido depois, em getRestaurants, com uma busca em lote
       })),
