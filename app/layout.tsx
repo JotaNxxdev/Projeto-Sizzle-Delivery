@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
 import './theme.css';
 import './globals.css';
 import { CartProvider } from '@/contexts/CartContext';
@@ -8,13 +8,6 @@ import { ConfirmProvider } from '@/contexts/ConfirmContext';
 import { FavoritesProvider } from '@/contexts/FavoritesContext';
 import BottomNav from '@/components/BottomNav';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-inter',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'Sizzle | Delivery',
@@ -27,12 +20,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#000000',
+  themeColor: '#fdfbf8',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-br" className={inter.variable}>
+    <html lang="pt-br" className={GeistSans.variable}>
       <body>
         <ServiceWorkerRegister />
         <ToastProvider>

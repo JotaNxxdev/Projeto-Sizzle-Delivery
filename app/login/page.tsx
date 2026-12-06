@@ -40,7 +40,7 @@ function LoginForm() {
   return (
     <div className="auth-screen">
       <div className="auth-banner">
-        <img src="/LOGOR.png" alt="Sizzle" />
+        <img src="/logo-sizzle.svg" alt="Sizzle" />
       </div>
       <div className="auth-body">
         <div className="auth-card">

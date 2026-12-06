@@ -59,7 +59,7 @@ export default function HomeClient({ restaurants, promotions }: { restaurants: R
     <div className="screen">
       <header className="app-header">
         <div className="header-top">
-          <img src="/LOGOR.png" alt="Sizzle Logo" className="sizzle-logo-header" />
+          <img src="/logo-sizzle.svg" alt="Sizzle Logo" className="sizzle-logo-header" />
           <MapPin className="location-icon" size={22} aria-hidden="true" />
         </div>
         <div className="search-bar-container">
