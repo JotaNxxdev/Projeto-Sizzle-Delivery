@@ -45,10 +45,10 @@ export async function updateOrderStatusAsOwner(formData: FormData) {
 
   const orderId = String(formData.get('orderId') || '');
   const status = String(formData.get('status') || '');
-  if (!orderId || !status) fail('/restaurant', 'Pedido e status são obrigatórios.');
+  if (!orderId || !status) fail('/restaurant/orders', 'Pedido e status são obrigatórios.');
 
   const { error } = await db.from('orders').update({ status }).eq('id', orderId).eq('restaurant_id', restaurantId);
-  if (error) fail('/restaurant', 'Não foi possível atualizar o status.');
+  if (error) fail('/restaurant/orders', 'Não foi possível atualizar o status.');
 
   await logAudit(db, {
     userId: profile.id,
@@ -62,6 +62,7 @@ export async function updateOrderStatusAsOwner(formData: FormData) {
   await notifyCustomerOfStatus(db, orderId, `Status atualizado: ${status}`);
 
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
 }
 
 export async function acceptOrder(formData: FormData) {
@@ -69,7 +70,7 @@ export async function acceptOrder(formData: FormData) {
   const { profile, db } = await requireOwnerOf(restaurantId);
 
   const orderId = String(formData.get('orderId') || '');
-  if (!orderId) fail('/restaurant', 'Pedido é obrigatório.');
+  if (!orderId) fail('/restaurant/orders', 'Pedido é obrigatório.');
 
   const { error } = await db
     .from('orders')
@@ -77,7 +78,7 @@ export async function acceptOrder(formData: FormData) {
     .eq('id', orderId)
     .eq('restaurant_id', restaurantId)
     .eq('status', 'Pendente');
-  if (error) fail('/restaurant', 'Não foi possível aceitar o pedido.');
+  if (error) fail('/restaurant/orders', 'Não foi possível aceitar o pedido.');
 
   await logAudit(db, {
     userId: profile.id,
@@ -92,6 +93,7 @@ export async function acceptOrder(formData: FormData) {
   await notifyCustomerOfStatus(db, orderId, 'Seu pedido foi aceito e já está em preparo!');
 
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
 }
 
 export async function rejectOrder(formData: FormData) {
@@ -100,15 +102,15 @@ export async function rejectOrder(formData: FormData) {
 
   const orderId = String(formData.get('orderId') || '');
   const reason = String(formData.get('reason') || '').trim();
-  if (!orderId) fail('/restaurant', 'Pedido é obrigatório.');
-  if (!reason) fail('/restaurant', 'Informe o motivo da recusa.');
+  if (!orderId) fail('/restaurant/orders', 'Pedido é obrigatório.');
+  if (!reason) fail('/restaurant/orders', 'Informe o motivo da recusa.');
 
   const { error } = await db
     .from('orders')
     .update({ status: 'Recusado', rejection_reason: reason })
     .eq('id', orderId)
     .eq('restaurant_id', restaurantId);
-  if (error) fail('/restaurant', 'Não foi possível recusar o pedido.');
+  if (error) fail('/restaurant/orders', 'Não foi possível recusar o pedido.');
 
   await logAudit(db, {
     userId: profile.id,
@@ -122,6 +124,7 @@ export async function rejectOrder(formData: FormData) {
   await notifyCustomerOfStatus(db, orderId, `Seu pedido foi recusado: ${reason}`);
 
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
   revalidatePath('/orders');
 }
 
@@ -409,7 +412,7 @@ export async function assignCourierToOrder(formData: FormData) {
 
   const orderId = String(formData.get('orderId') || '');
   const courierId = String(formData.get('courierId') || '') || null;
-  if (!orderId) fail('/restaurant', 'Pedido é obrigatório.');
+  if (!orderId) fail('/restaurant/orders', 'Pedido é obrigatório.');
 
   if (courierId) {
     const { data: courierProfile } = await db
@@ -420,7 +423,7 @@ export async function assignCourierToOrder(formData: FormData) {
       .eq('role', 'courier')
       .single();
 
-    if (!courierProfile) fail('/restaurant', 'Esse entregador não pertence a essa loja.');
+    if (!courierProfile) fail('/restaurant/orders', 'Esse entregador não pertence a essa loja.');
   }
 
   const { error } = await db
@@ -429,9 +432,10 @@ export async function assignCourierToOrder(formData: FormData) {
     .eq('id', orderId)
     .eq('restaurant_id', restaurantId);
 
-  if (error) fail('/restaurant', 'Não foi possível atribuir o entregador.');
+  if (error) fail('/restaurant/orders', 'Não foi possível atribuir o entregador.');
 
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
 }
 
 export async function createCoupon(formData: FormData) {

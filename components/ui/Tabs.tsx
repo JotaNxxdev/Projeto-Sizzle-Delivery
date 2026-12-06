@@ -6,7 +6,7 @@ export interface TabOption {
 }
 
 // Abas que trocam conteúdo na mesma página via estado (ex.: filtros),
-// diferente de components/TabBar.tsx que navega entre rotas.
+// diferente da navegação por rota da sidebar (ver DashboardShell).
 export default function Tabs({
   options,
   value,
