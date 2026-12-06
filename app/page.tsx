@@ -1,4 +1,4 @@
-import { getRestaurants } from '@/lib/restaurants';
+import { getRestaurants, getPopularMenuItems } from '@/lib/restaurants';
 import { listActivePromotions } from '@/lib/promotions';
 import HomeClient from './HomeClient';
 
@@ -10,5 +10,6 @@ export const revalidate = 60;
 
 export default async function HomePage() {
   const [restaurants, promotions] = await Promise.all([getRestaurants(), listActivePromotions()]);
-  return <HomeClient restaurants={restaurants} promotions={promotions} />;
+  const popularItems = await getPopularMenuItems(restaurants);
+  return <HomeClient restaurants={restaurants} promotions={promotions} popularItems={popularItems} />;
 }

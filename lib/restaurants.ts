@@ -4,7 +4,7 @@ import { SEED_RESTAURANTS } from './seed-data';
 import { isWithinBusinessHours } from './business-hours';
 import { getRestaurantRatingAverages, type RatingAverage } from './reviews';
 import { getOptionGroupsForMenuItems } from './menu-options';
-import type { BusinessHours, Restaurant } from './types';
+import type { BusinessHours, MenuItem, Restaurant } from './types';
 
 interface MenuItemRow {
   id: string;
@@ -135,3 +135,57 @@ export const getRestaurantById = cache(async (id: string): Promise<Restaurant | 
   const restaurants = await getRestaurants();
   return restaurants.find((restaurant) => restaurant.id === id) ?? null;
 });
+
+export interface PopularMenuItem {
+  restaurant: Restaurant;
+  item: MenuItem;
+  orderCount: number;
+}
+
+interface OrderItemWithOrder {
+  menu_item_name: string;
+  quantity: number;
+  orders: { restaurant_id: string | null; status: string } | null;
+}
+
+// Faixa "Peça de novo" da home — item real mais pedido (soma de
+// quantidade em pedidos não cancelados/recusados), não um número
+// inventado. Casa com o cardápio ATUAL de cada restaurante (já carregado
+// em `restaurants`, sem busca extra) pra garantir que o botão de
+// adicionar sempre aponta pra um item que ainda existe e está ativo — um
+// prato removido ou renomeado depois do pedido simplesmente não aparece.
+export async function getPopularMenuItems(restaurants: Restaurant[], limit = 8): Promise<PopularMenuItem[]> {
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from('order_items')
+    .select('menu_item_name, quantity, orders!inner(restaurant_id, status)')
+    .not('orders.status', 'in', '(Cancelado,Recusado)')
+    .limit(5000);
+
+  if (error || !data) {
+    if (error) console.error('[Sizzle] Erro ao buscar itens mais pedidos:', error.message);
+    return [];
+  }
+
+  const countByKey = new Map<string, number>();
+  for (const row of data as unknown as OrderItemWithOrder[]) {
+    const restaurantId = row.orders?.restaurant_id;
+    if (!restaurantId) continue;
+    const key = `${restaurantId}\u0000${row.menu_item_name}`;
+    countByKey.set(key, (countByKey.get(key) ?? 0) + row.quantity);
+  }
+
+  const restaurantById = new Map(restaurants.map((r) => [r.id, r]));
+  const popular: PopularMenuItem[] = [];
+  for (const [key, orderCount] of countByKey) {
+    const [restaurantId, itemName] = key.split('\u0000');
+    const restaurant = restaurantById.get(restaurantId);
+    const item = restaurant?.menu.find((m) => m.name === itemName);
+    if (restaurant && restaurant.isOpenNow && item) {
+      popular.push({ restaurant, item, orderCount });
+    }
+  }
+
+  return popular.sort((a, b) => b.orderCount - a.orderCount).slice(0, limit);
+}
