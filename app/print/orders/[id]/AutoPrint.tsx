@@ -14,7 +14,7 @@ export default function AutoPrint() {
       <button type="button" onClick={() => window.print()}>
         Imprimir
       </button>
-      <Link href="/restaurant">Voltar</Link>
+      <Link href="/restaurant/orders">Voltar</Link>
     </div>
   );
 }

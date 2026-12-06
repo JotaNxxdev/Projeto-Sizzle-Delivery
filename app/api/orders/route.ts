@@ -244,7 +244,7 @@ export async function POST(request: NextRequest) {
         sendPushToUser(owner.id, {
           title: 'Novo pedido!',
           body: `Pedido ${orderCode} — ${formatCurrency(total)}${scheduledFor ? ' (agendado)' : ''}`,
-          url: '/restaurant',
+          url: '/restaurant/orders',
         })
       )
     );

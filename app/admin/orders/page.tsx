@@ -14,14 +14,26 @@ export const dynamic = 'force-dynamic';
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; q?: string }>;
 }) {
-  const { error } = await searchParams;
-  const orders = await listAllOrders();
+  const { error, q } = await searchParams;
+  const allOrders = await listAllOrders();
+
+  const term = q?.trim().toLowerCase();
+  const orders = term
+    ? allOrders.filter(
+        (order) => order.orderCode.toLowerCase().includes(term) || order.restaurantName.toLowerCase().includes(term)
+      )
+    : allOrders;
 
   return (
     <div>
       {error && <ErrorState description={error} />}
+      {term && (
+        <p className="dash-search-hint">
+          {orders.length} resultado(s) para "{q}" — <a href="/admin/orders">limpar busca</a>
+        </p>
+      )}
 
       <h2>Todos os pedidos ({orders.length})</h2>
       {orders.length === 0 ? (

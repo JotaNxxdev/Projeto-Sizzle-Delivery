@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { isWithinBusinessHours } from './business-hours';
+import { getRestaurantRatingAverages } from './reviews';
 import type { BusinessHours } from './types';
 
 export interface OwnerOrderItemOption {
@@ -637,6 +638,92 @@ export async function getPausedWhatsappSessions(restaurantId: string): Promise<P
     pausedAt: row.paused_at ? new Date(row.paused_at).toLocaleString('pt-BR') : null,
     lastInteractionAt: new Date(row.last_interaction_at).toLocaleString('pt-BR'),
   }));
+}
+
+export interface RestaurantDashboardData {
+  ordersToday: number;
+  revenueToday: number;
+  ordersYesterday: number;
+  revenueYesterday: number;
+  averageTicket: number;
+  rating: number;
+  reviewCount: number;
+  // Contagem por status (só os 4 que existem de verdade no fluxo de
+  // pedidos — ver ORDER_STATUSES em lib/types.ts) — alimenta tanto os
+  // cards de estatística quanto as colunas do quadro Kanban.
+  countByStatus: Record<'Pendente' | 'Em Preparação' | 'Saiu para entrega' | 'Entregue', number>;
+  kanbanOrders: Record<'Pendente' | 'Em Preparação' | 'Saiu para entrega' | 'Entregue', OwnerOrderRow[]>;
+  salesLast30Days: { date: string; total: number }[];
+}
+
+const KANBAN_STATUSES = ['Pendente', 'Em Preparação', 'Saiu para entrega', 'Entregue'] as const;
+const EXCLUDED_DASHBOARD_STATUSES = new Set(['Cancelado', 'Recusado']);
+
+// Tudo que o dashboard do dono precisa, numa busca só (reaproveita
+// getOrdersForRestaurant, que já traz os 200 pedidos mais recentes) — sem
+// isso seria uma query nova pra cada pedacinho da tela.
+export async function getRestaurantDashboardData(restaurantId: string): Promise<RestaurantDashboardData> {
+  const [orders, ratingAverages] = await Promise.all([
+    getOrdersForRestaurant(restaurantId),
+    getRestaurantRatingAverages(),
+  ]);
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday);
+  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+  const start30DaysAgo = new Date(startOfToday);
+  start30DaysAgo.setDate(start30DaysAgo.getDate() - 29);
+
+  const validOrders = orders.filter((o) => !EXCLUDED_DASHBOARD_STATUSES.has(o.status));
+  const ordersToday = validOrders.filter((o) => new Date(o.createdAtIso) >= startOfToday);
+  const ordersYesterday = validOrders.filter(
+    (o) => new Date(o.createdAtIso) >= startOfYesterday && new Date(o.createdAtIso) < startOfToday
+  );
+
+  const salesByDay = new Map<string, number>();
+  for (let i = 0; i < 30; i++) {
+    const day = new Date(start30DaysAgo);
+    day.setDate(day.getDate() + i);
+    salesByDay.set(day.toISOString().slice(0, 10), 0);
+  }
+  for (const order of validOrders) {
+    const createdAt = new Date(order.createdAtIso);
+    if (createdAt < start30DaysAgo) continue;
+    const key = createdAt.toISOString().slice(0, 10);
+    if (!salesByDay.has(key)) continue;
+    salesByDay.set(key, (salesByDay.get(key) ?? 0) + order.total);
+  }
+
+  const countByStatus = { Pendente: 0, 'Em Preparação': 0, 'Saiu para entrega': 0, Entregue: 0 };
+  const kanbanOrders: RestaurantDashboardData['kanbanOrders'] = {
+    Pendente: [],
+    'Em Preparação': [],
+    'Saiu para entrega': [],
+    Entregue: [],
+  };
+  for (const order of orders) {
+    if ((KANBAN_STATUSES as readonly string[]).includes(order.status)) {
+      const status = order.status as (typeof KANBAN_STATUSES)[number];
+      countByStatus[status] += 1;
+      kanbanOrders[status].push(order);
+    }
+  }
+
+  const ratingInfo = ratingAverages.get(restaurantId);
+
+  return {
+    ordersToday: ordersToday.length,
+    revenueToday: ordersToday.reduce((sum, o) => sum + o.total, 0),
+    ordersYesterday: ordersYesterday.length,
+    revenueYesterday: ordersYesterday.reduce((sum, o) => sum + o.total, 0),
+    averageTicket: validOrders.length > 0 ? validOrders.reduce((sum, o) => sum + o.total, 0) / validOrders.length : 0,
+    rating: ratingInfo ? Number(ratingInfo.average.toFixed(1)) : 0,
+    reviewCount: ratingInfo?.count ?? 0,
+    countByStatus,
+    kanbanOrders,
+    salesLast30Days: Array.from(salesByDay.entries()).map(([date, total]) => ({ date, total })),
+  };
 }
 
 // Se o número do restaurante já está pareado e atendendo (habilitado pelo

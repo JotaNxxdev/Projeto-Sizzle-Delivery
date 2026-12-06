@@ -61,6 +61,7 @@ export async function claimDelivery(formData: FormData) {
 
   revalidatePath('/courier');
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
 }
 
 export async function markPickedUp(formData: FormData) {
@@ -90,6 +91,7 @@ export async function markPickedUp(formData: FormData) {
 
   revalidatePath('/courier');
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
 }
 
 export async function markDelivered(formData: FormData) {
@@ -119,5 +121,6 @@ export async function markDelivered(formData: FormData) {
 
   revalidatePath('/courier');
   revalidatePath('/restaurant');
+  revalidatePath('/restaurant/orders');
   revalidatePath('/orders');
 }
