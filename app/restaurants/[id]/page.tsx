@@ -38,16 +38,29 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
   const hoursSummary = formatBusinessHoursSummary(restaurant.businessHours);
   const reviews = await getReviewsForRestaurant(id);
 
+  const hasRealCover = !restaurant.image.startsWith('/placeholder-');
+
   return (
     <div className="screen">
-      <header
-        className="app-header-menu"
-        style={restaurant.brandColor ? { borderBottom: `4px solid ${restaurant.brandColor}` } : undefined}
-      >
-        <BackButton />
-        <h1>{restaurant.name}</h1>
-        <FavoriteButton restaurantId={restaurant.id} variant="inline" />
-      </header>
+      {hasRealCover && (
+        <div className="restaurant-cover">
+          <img src={restaurant.image} alt="" aria-hidden="true" />
+          <div className="restaurant-cover-overlay" />
+          <BackButton variant="overlay" />
+          <FavoriteButton restaurantId={restaurant.id} variant="overlay" />
+          <h1 className="restaurant-cover-title">{restaurant.name}</h1>
+        </div>
+      )}
+      {!hasRealCover && (
+        <header
+          className="app-header-menu"
+          style={restaurant.brandColor ? { borderBottom: `4px solid ${restaurant.brandColor}` } : undefined}
+        >
+          <BackButton />
+          <h1>{restaurant.name}</h1>
+          <FavoriteButton restaurantId={restaurant.id} variant="inline" />
+        </header>
+      )}
       <main className="app-main-menu">
         <p className="restaurant-meta-line">
           <Star size={14} fill="#f5b400" color="#f5b400" aria-hidden="true" /> {restaurant.rating.toFixed(1)}
