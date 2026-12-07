@@ -427,6 +427,13 @@ function DemoForm() {
       if (data.session) {
         router.push('/restaurant');
         router.refresh();
+      } else if (data.user && data.user.identities?.length === 0) {
+        // E-mail já tem conta — por segurança (evitar que alguém descubra
+        // se um e-mail está cadastrado), o Supabase finge sucesso em vez
+        // de dar erro, sem mandar e-mail nenhum e sem criar nada novo.
+        // Sem esse pulo específico, isso ia aparecer igual a "confirme
+        // seu e-mail" pra sempre, mesmo nenhum e-mail tendo sido enviado.
+        setError('Esse e-mail já tem uma conta no Sizzle. Faça login, ou use outro e-mail pra criar o teste grátis.');
       } else {
         // Projeto configurado pra exigir confirmação por e-mail — o
         // restaurante já foi criado pelo gatilho mesmo assim, só falta
