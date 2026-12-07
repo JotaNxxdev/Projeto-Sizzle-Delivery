@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createAuthBrowserClient } from '@/lib/supabase-auth-browser';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
@@ -103,7 +105,7 @@ export default function ParaRestaurantesPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Link href="/login" className="ui-button ui-button-ghost ui-button-sm">Entrar</Link>
-          <a href="#demo" className="ui-button ui-button-primary ui-button-sm">Agendar demonstração</a>
+          <a href="#demo" className="ui-button ui-button-primary ui-button-sm">Começar teste grátis</a>
         </div>
       </nav>
 
@@ -119,7 +121,7 @@ export default function ParaRestaurantesPage() {
               Cardápio online, pedidos em tempo real, app pra entregadores e pagamentos — numa conversa de 20 minutos a gente te mostra funcionando com o cardápio do seu próprio restaurante.
             </p>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
-              <a href="#demo" className="ui-button ui-button-primary ui-button-lg">Agendar demonstração</a>
+              <a href="#demo" className="ui-button ui-button-primary ui-button-lg">Começar teste grátis</a>
               <a href="#planos" className="ui-button ui-button-ghost ui-button-lg">Ver planos</a>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px', fontSize: 13, color: 'var(--color-text-subtle)' }}>
@@ -322,7 +324,7 @@ export default function ParaRestaurantesPage() {
                   <li key={item} style={{ display: 'flex', gap: 9, fontSize: 14, color: 'var(--color-text)' }}><CheckIcon />{item}</li>
                 ))}
               </ul>
-              <a href="#demo" className="ui-button ui-button-primary ui-button-md" style={{ width: '100%' }}>Agendar demonstração</a>
+              <a href="#demo" className="ui-button ui-button-primary ui-button-md" style={{ width: '100%' }}>Começar teste grátis</a>
             </div>
 
             <div className="landing-plan-card">
@@ -387,24 +389,70 @@ export default function ParaRestaurantesPage() {
 }
 
 function DemoForm() {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [restaurant, setRestaurant] = useState('');
+  const [category, setCategory] = useState('');
   const [phone, setPhone] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setSubmitted(true);
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const supabase = createAuthBrowserClient();
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: name,
+            phone,
+            // Lido pelo gatilho de criação de conta (ver migração 017) —
+            // é ele quem cria o restaurante e eleva o papel pra
+            // restaurant_owner, na mesma transação do cadastro.
+            trial_restaurant_name: restaurant,
+            trial_restaurant_category: category,
+          },
+        },
+      });
+      if (signUpError) throw signUpError;
+
+      if (data.session) {
+        router.push('/restaurant');
+        router.refresh();
+      } else {
+        // Projeto configurado pra exigir confirmação por e-mail — o
+        // restaurante já foi criado pelo gatilho mesmo assim, só falta
+        // confirmar e fazer login.
+        setNeedsEmailConfirmation(true);
+      }
+    } catch (err) {
+      console.error('[Sizzle] Erro ao criar conta de teste:', err);
+      const message = err instanceof Error ? err.message : 'Não foi possível criar sua conta.';
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <section className="landing-section" id="demo">
       <div className="landing-section-inner landing-reveal" style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
         <div style={{ flex: '1 1 360px', minWidth: 280 }}>
-          <span className="landing-eyebrow">Fale com a gente</span>
-          <h2 style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.01em', margin: '14px 0 14px' }}>Vamos conversar sobre o seu restaurante</h2>
+          <span className="landing-eyebrow">Comece agora</span>
+          <h2 style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.01em', margin: '14px 0 14px' }}>
+            5 dias grátis pra testar com o seu próprio restaurante
+          </h2>
           <p style={{ fontSize: 15, color: 'var(--color-text-muted)', margin: '0 0 24px', maxWidth: 400 }}>
-            Preencha os dados ao lado e a gente te chama em até 1 dia útil pra marcar uma demonstração com o seu próprio cardápio.
+            Crie sua conta, cadastre seu cardápio e comece a receber pedidos de teste agora mesmo — sem cartão de
+            crédito, sem compromisso. Se não for pra você, é só não continuar depois dos 5 dias.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 10, maxWidth: 300 }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-brand-500)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -418,21 +466,37 @@ function DemoForm() {
         </div>
 
         <div style={{ flex: '1 1 340px', minWidth: 280, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, padding: 28 }}>
-          {submitted ? (
+          {needsEmailConfirmation ? (
             <div style={{ textAlign: 'center', padding: '24px 0' }}>
-              <p style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Recebemos seu pedido!</p>
-              <p style={{ fontSize: 14, color: 'var(--color-text-muted)', margin: 0 }}>Vamos te chamar em breve pra marcar a demonstração.</p>
+              <p style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Quase lá!</p>
+              <p style={{ fontSize: 14, color: 'var(--color-text-muted)', margin: 0 }}>
+                Enviamos um e-mail de confirmação pra <strong>{email}</strong>. Depois de confirmar, é só fazer
+                login — seu restaurante de teste já vai estar pronto.
+              </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <Input label="Seu nome" id="demo-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Maria Oliveira" />
               <Input label="Nome do restaurante" id="demo-restaurant" required value={restaurant} onChange={(e) => setRestaurant(e.target.value)} placeholder="Ex: Cantina da Maria" />
+              <Input label="Categoria" id="demo-category" required value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ex: Pizzaria, Hamburgueria..." />
               <Input label="WhatsApp" id="demo-phone" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Ex: (11) 98765-4321" />
-              <Button type="submit" variant="primary" fullWidth>
-                Solicitar demonstração
+              <Input label="E-mail" id="demo-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Ex: maria@cantina.com" />
+              <Input
+                label="Crie uma senha"
+                id="demo-password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mínimo 6 caracteres"
+              />
+              {error && <p className="ui-field-error">{error}</p>}
+              <Button type="submit" variant="primary" fullWidth loading={submitting}>
+                Começar teste grátis de 5 dias
               </Button>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-subtle)', textAlign: 'center' }}>
-                Sem compromisso. Você decide depois de ver o sistema funcionando.
+                Sem cartão de crédito. Cancele quando quiser.
               </p>
             </form>
           )}

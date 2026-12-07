@@ -5,12 +5,17 @@ import { getMenuItemsForRestaurant, type OwnerMenuItem } from '@/lib/restaurant-
 import { createMenuItem, updateMenuItem, deleteMenuItem } from '../actions';
 import { formatCurrency } from '@/lib/format';
 import ConfirmSubmitButton from '@/components/ConfirmSubmitButton';
+import MenuItemImageField from '@/components/restaurant/MenuItemImageField';
 import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/Textarea';
 import Checkbox from '@/components/ui/Checkbox';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
+
+const DESCRIPTION_HINT =
+  'Capriche: cite ingredientes principais e um diferencial (ex: "Pão brioche, blend 150g, cheddar derretido e molho da casa") — descrição apetitosa vende mais que preço baixo.';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,12 +63,11 @@ export default async function RestaurantMenuPage({
             {categoryItems.map((item) => (
               <details key={item.id} className="menu-item-editor">
                 <summary>
-                  {item.name} — {formatCurrency(item.price)}
-                  {!item.active && (
-                    <span style={{ marginLeft: 'var(--space-2)' }}>
-                      <Badge tone="neutral">Inativo</Badge>
-                    </span>
-                  )}
+                  <img src={item.imageUrl || '/placeholder-food.svg'} alt="" className="menu-item-editor-thumb" />
+                  <span className="menu-item-editor-summary-text">
+                    {item.name} — {formatCurrency(item.price)}
+                  </span>
+                  {!item.active && <Badge tone="neutral">Inativo</Badge>}
                 </summary>
                 <form action={updateMenuItem} className="menu-item-editor-form">
                   <input type="hidden" name="restaurantId" value={restaurantId} />
@@ -83,7 +87,14 @@ export default async function RestaurantMenuPage({
                     defaultValue={item.category}
                     placeholder="Ex: Lanches, Bebidas, Sobremesas"
                   />
-                  <Input label="Descrição" id={`description-${item.id}`} name="description" defaultValue={item.description ?? ''} />
+                  <Textarea
+                    label="Descrição"
+                    id={`description-${item.id}`}
+                    name="description"
+                    rows={2}
+                    defaultValue={item.description ?? ''}
+                    hint={DESCRIPTION_HINT}
+                  />
                   <Input
                     label="Preço (R$)"
                     id={`price-${item.id}`}
@@ -94,7 +105,7 @@ export default async function RestaurantMenuPage({
                     defaultValue={item.price}
                     required
                   />
-                  <Input label="URL da imagem" id={`imageUrl-${item.id}`} name="imageUrl" defaultValue={item.imageUrl ?? ''} />
+                  <MenuItemImageField initialUrl={item.imageUrl} />
                   <Button type="submit" variant="primary">
                     Salvar
                   </Button>
@@ -125,9 +136,9 @@ export default async function RestaurantMenuPage({
         <input type="hidden" name="restaurantId" value={restaurantId} />
         <Input label="Nome" id="name" name="name" required />
         <Input label="Categoria" id="category" name="category" list="menu-categories" placeholder="Ex: Lanches, Bebidas, Sobremesas" defaultValue="Geral" />
-        <Input label="Descrição" id="description" name="description" />
+        <Textarea label="Descrição" id="description" name="description" rows={2} hint={DESCRIPTION_HINT} />
         <Input label="Preço (R$)" id="price" name="price" type="number" step="0.01" min="0.01" required />
-        <Input label="URL da imagem" id="imageUrl" name="imageUrl" placeholder="/unnamed.png" />
+        <MenuItemImageField />
         <Button type="submit" variant="primary" fullWidth>
           Adicionar item
         </Button>

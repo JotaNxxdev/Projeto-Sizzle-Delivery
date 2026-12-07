@@ -196,6 +196,11 @@ export interface RestaurantSettings {
   // Chave Pix mostrada no fluxo manual do bot de WhatsApp — não tem relação
   // com a conta do Mercado Pago (essa é só pro Pix online do site).
   manualPixKey: string | null;
+  // null = restaurante permanente (nunca foi um teste grátis, ou já foi
+  // convertido pelo admin). Só restaurantes criados pelo cadastro de teste
+  // de 5 dias (ver TrialSignupForm) têm isso preenchido.
+  trialEndsAt: string | null;
+  isTrialExpired: boolean;
 }
 
 export async function getRestaurantSettings(restaurantId: string): Promise<RestaurantSettings | null> {
@@ -204,7 +209,7 @@ export async function getRestaurantSettings(restaurantId: string): Promise<Resta
   const { data, error } = await supabase
     .from('restaurants')
     .select(
-      'id, name, category, delivery_time, delivery_fee, image_url, brand_color, description, online_payment_enabled, mp_access_token, is_open, business_hours, min_order_value, manual_pix_key'
+      'id, name, category, delivery_time, delivery_fee, image_url, brand_color, description, online_payment_enabled, mp_access_token, is_open, business_hours, min_order_value, manual_pix_key, trial_ends_at'
     )
     .eq('id', restaurantId)
     .single();
@@ -233,6 +238,8 @@ export async function getRestaurantSettings(restaurantId: string): Promise<Resta
     isOpenNow: isOpen && isWithinBusinessHours(businessHours),
     minOrderValue: Number(data.min_order_value),
     manualPixKey: data.manual_pix_key,
+    trialEndsAt: data.trial_ends_at,
+    isTrialExpired: Boolean(data.trial_ends_at) && new Date(data.trial_ends_at) < new Date(),
   };
 }
 

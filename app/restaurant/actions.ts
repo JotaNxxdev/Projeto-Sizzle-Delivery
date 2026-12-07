@@ -280,20 +280,35 @@ export async function updateMenuItem(formData: FormData) {
   const name = String(formData.get('name') || '').trim();
   const description = String(formData.get('description') || '').trim();
   const price = Number(formData.get('price') || 0);
-  const imageUrl = String(formData.get('imageUrl') || '').trim() || null;
   const category = String(formData.get('category') || '').trim() || 'Geral';
   const active = formData.get('active') === 'on';
 
   if (!itemId || !name || !(price > 0)) fail('/restaurant/menu', 'Dados inválidos.');
-  if (imageUrl && !isValidImageUrl(imageUrl)) fail('/restaurant/menu', 'URL da imagem inválida.');
+
+  const updates: { name: string; description: string; price: number; category: string; active: boolean; image_url?: string } = {
+    name,
+    description,
+    price,
+    category,
+    active,
+  };
+
+  // Só troca a foto se veio uma nova (o formulário só manda este campo
+  // quando o dono escolhe um arquivo novo pelo upload) — mesmo padrão de
+  // updateRestaurantSettings, senão editar qualquer outro campo do item
+  // apagaria a foto já cadastrada.
+  const imageUrl = formData.get('imageUrl');
+  if (imageUrl !== null && String(imageUrl).trim()) {
+    const trimmedImageUrl = String(imageUrl).trim();
+    if (!isValidImageUrl(trimmedImageUrl)) {
+      fail('/restaurant/menu', 'Imagem inválida — envie a foto pelo botão de upload em vez de colar uma URL muito longa.');
+    }
+    updates.image_url = trimmedImageUrl;
+  }
 
   const { data: previousItem } = await db.from('menu_items').select('name, price').eq('id', itemId).single();
 
-  const { error } = await db
-    .from('menu_items')
-    .update({ name, description, price, image_url: imageUrl, category, active })
-    .eq('id', itemId)
-    .eq('restaurant_id', restaurantId);
+  const { error } = await db.from('menu_items').update(updates).eq('id', itemId).eq('restaurant_id', restaurantId);
   if (error) fail('/restaurant/menu', 'Não foi possível atualizar o item.');
 
   if (previousItem && (previousItem.name !== name || Number(previousItem.price) !== price)) {

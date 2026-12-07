@@ -778,14 +778,20 @@ h2 {
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
     display: flex;
-    align-items: center;
+    align-items: stretch;
     margin-bottom: var(--space-4);
     overflow: hidden;
+    transition: box-shadow var(--transition-base), transform var(--transition-base);
+}
+
+.menu-item:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
 }
 
 .menu-item img {
-    width: 96px;
-    height: 96px;
+    width: 128px;
+    height: 128px;
     object-fit: cover;
     flex-shrink: 0;
 }
@@ -793,29 +799,42 @@ h2 {
 .menu-item-info {
     padding: var(--space-4);
     flex-grow: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
 }
 
 .menu-item-info h4 {
-    font-size: var(--text-base);
+    font-size: var(--text-lg);
     font-weight: var(--font-semibold);
-    margin: 0 0 var(--space-1);
+    margin: 0;
+    line-height: var(--leading-tight);
 }
 
 .menu-item-info p {
     font-size: var(--text-sm);
     color: var(--color-text-muted);
+    line-height: var(--leading-normal);
     margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .menu-item-price {
     font-size: var(--text-base);
     font-weight: var(--font-bold);
     color: var(--color-brand-600);
-    padding-right: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-4) 0;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    justify-content: center;
     gap: var(--space-2);
+    flex-shrink: 0;
 }
 
 /* Estilos para o botão "Adicionar ao Carrinho" */
@@ -1497,6 +1516,26 @@ h2 {
 .menu-item-editor summary {
     cursor: pointer;
     font-weight: var(--font-semibold);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    list-style: none;
+}
+
+.menu-item-editor summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu-item-editor-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.menu-item-editor-summary-text {
+    flex-grow: 1;
 }
 
 .menu-item-editor-form {
@@ -3784,4 +3823,53 @@ textarea.ui-input-wrap-error {
     .kanban-board {
         grid-template-columns: 1fr;
     }
+}
+
+/* ---- Teste grátis de 5 dias (dono de restaurante) ---- */
+.trial-expired-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-4);
+    padding: var(--space-8) var(--space-5);
+    max-width: 440px;
+    margin: 0 auto;
+}
+
+.trial-expired-screen img {
+    width: 48px;
+    height: 48px;
+}
+
+.trial-expired-screen h1 {
+    margin: 0;
+    font-size: var(--text-2xl);
+}
+
+.trial-expired-screen p {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.trial-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    background-color: var(--color-warning-bg);
+    border-bottom: 1px solid var(--color-warning-border);
+    color: var(--color-warning-fg);
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+}
+
+.trial-banner a {
+    color: inherit;
+    font-weight: var(--font-semibold);
+    text-decoration: underline;
+    flex-shrink: 0;
 }
