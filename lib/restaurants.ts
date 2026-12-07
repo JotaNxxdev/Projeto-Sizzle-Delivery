@@ -33,6 +33,7 @@ interface RestaurantRow {
   min_order_value: number;
   owner_id: string | null;
   is_archived: boolean;
+  trial_ends_at: string | null;
   menu_items: MenuItemRow[] | null;
 }
 
@@ -89,7 +90,7 @@ export async function getRestaurants(): Promise<Restaurant[]> {
     supabase
       .from('restaurants')
       .select(
-        'id, name, category, rating, delivery_time, delivery_fee, image_url, brand_color, description, online_payment_enabled, mp_access_token, is_open, business_hours, min_order_value, owner_id, is_archived, menu_items(id, name, description, price, image_url, category, active)'
+        'id, name, category, rating, delivery_time, delivery_fee, image_url, brand_color, description, online_payment_enabled, mp_access_token, is_open, business_hours, min_order_value, owner_id, is_archived, trial_ends_at, menu_items(id, name, description, price, image_url, category, active)'
       )
       .order('name', { ascending: true }),
     getRestaurantRatingAverages(),
@@ -104,13 +105,17 @@ export async function getRestaurants(): Promise<Restaurant[]> {
     return SEED_RESTAURANTS;
   }
 
-  // Esconde da vitrine do cliente restaurantes arquivados ou sem nenhum
-  // item ativo no cardápio — são criações incompletas/órfãs, não lojas de
-  // verdade prontas pra receber pedido. Não exige dono vinculado: isso só
-  // afeta quem acessa o painel do dono, não impede o restaurante de vender
-  // (e nem todo restaurante real tem dono vinculado ainda).
+  // Esconde da vitrine do cliente restaurantes arquivados, com teste
+  // grátis vencido (ver TrialSignupForm/migração 017), ou sem nenhum item
+  // ativo no cardápio — são criações incompletas/órfãs ou de teste, não
+  // lojas de verdade prontas pra receber pedido. Não exige dono vinculado:
+  // isso só afeta quem acessa o painel do dono, não impede o restaurante
+  // de vender (e nem todo restaurante real tem dono vinculado ainda).
   const visibleRows = (data as unknown as RestaurantRow[]).filter(
-    (row) => !row.is_archived && (row.menu_items ?? []).some((item) => item.active)
+    (row) =>
+      !row.is_archived &&
+      !(row.trial_ends_at && new Date(row.trial_ends_at) < new Date()) &&
+      (row.menu_items ?? []).some((item) => item.active)
   );
 
   const restaurants = visibleRows.map((row) => mapRestaurant(row, ratingAverages));

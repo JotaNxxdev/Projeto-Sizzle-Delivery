@@ -45,6 +45,26 @@ export default async function RestaurantOwnerLayout({ children }: { children: Re
 
   const settings = await getRestaurantSettings(profile.restaurantId);
 
+  if (settings?.isTrialExpired) {
+    return (
+      <div className="trial-expired-screen">
+        <img src="/logo-mark.svg" alt="" aria-hidden="true" />
+        <h1>Seu teste grátis acabou</h1>
+        <p>
+          Os 5 dias de teste do <strong>{settings.name}</strong> chegaram ao fim. Fale com a gente pra continuar
+          usando o Sizzle Delivery no seu restaurante, sem perder nada do que você já cadastrou.
+        </p>
+        <a href="/para-restaurantes#planos" className="ui-button ui-button-primary ui-button-lg">
+          Ver planos e continuar
+        </a>
+      </div>
+    );
+  }
+
+  const trialDaysLeft = settings?.trialEndsAt
+    ? Math.max(0, Math.ceil((new Date(settings.trialEndsAt).getTime() - Date.now()) / 86_400_000))
+    : null;
+
   let pendingOrders = 0;
   if (supabase) {
     const { count } = await supabase
@@ -70,6 +90,14 @@ export default async function RestaurantOwnerLayout({ children }: { children: Re
       notificationHref="/restaurant/orders?status=Pendente"
     >
       <NewOrderNotifier restaurantId={profile.restaurantId} />
+      {trialDaysLeft !== null && (
+        <div className="trial-banner">
+          <span>
+            Teste grátis: {trialDaysLeft === 0 ? 'último dia' : `${trialDaysLeft} dia${trialDaysLeft === 1 ? '' : 's'} restante${trialDaysLeft === 1 ? '' : 's'}`}
+          </span>
+          <a href="/para-restaurantes#planos">Ver planos</a>
+        </div>
+      )}
       {children}
     </DashboardShell>
   );
