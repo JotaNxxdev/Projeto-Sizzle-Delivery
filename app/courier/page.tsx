@@ -1,7 +1,9 @@
 import { Bike, Map, MapPin, MessageCircle, Navigation, Phone, User, Wallet } from 'lucide-react';
 import { getCurrentProfile } from '@/lib/auth';
-import { getCourierActiveOrders, type CourierOrderRow } from '@/lib/courier-data';
+import { getCourierActiveOrders, getCourierHistory, type CourierDelivery, type CourierOrderRow } from '@/lib/courier-data';
 import { getCollectInfo, googleMapsUrl, toInternationalPhone, wazeUrl } from '@/lib/delivery-helpers';
+import { formatCurrency } from '@/lib/format';
+import { PAYMENT_METHOD_LABEL, type PaymentMethod } from '@/lib/types';
 import { markPickedUp, markDelivered } from './actions';
 import ClaimForm from './ClaimForm';
 import AutoRefresh from '@/components/AutoRefresh';
@@ -94,6 +96,28 @@ function DeliveryCard({ order }: { order: CourierOrderRow }) {
   );
 }
 
+function DeliveryList({ deliveries }: { deliveries: CourierDelivery[] }) {
+  return (
+    <ul className="courier-history">
+      {deliveries.map((delivery) => (
+        <li key={delivery.id}>
+          <div>
+            <strong>{delivery.receiverName || delivery.orderCode}</strong>
+            <span>{delivery.address}</span>
+            <span>
+              {delivery.orderCode} · {delivery.deliveredAt}
+            </span>
+          </div>
+          <div className="courier-history-value">
+            <strong>{formatCurrency(delivery.total)}</strong>
+            <span>{delivery.paymentMethod === 'card' ? 'Cartão' : (PAYMENT_METHOD_LABEL[delivery.paymentMethod as PaymentMethod] ?? delivery.paymentMethod)}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function CourierPage({
   searchParams,
 }: {
@@ -103,7 +127,7 @@ export default async function CourierPage({
   const profile = await getCurrentProfile();
   if (!profile?.restaurantId) return null; // o layout já trata esse caso
 
-  const orders = await getCourierActiveOrders(profile.id);
+  const [orders, history] = await Promise.all([getCourierActiveOrders(profile.id), getCourierHistory(profile.id)]);
 
   return (
     <div className="courier-page">
@@ -111,7 +135,7 @@ export default async function CourierPage({
       {error && <ErrorState title="Não deu certo" description={error} />}
       <PushNotificationToggle variant="prompt" promptText="Quer receber um aviso a cada nova entrega?" />
 
-      <h2>Minhas entregas ({orders.length})</h2>
+      <h2>Para entregar ({orders.length})</h2>
       {orders.length === 0 ? (
         <EmptyState icon={Bike} title="Nenhuma entrega agora" description="Quando o restaurante passar um pedido para você, ele aparece aqui sozinho." />
       ) : (
@@ -119,6 +143,28 @@ export default async function CourierPage({
       )}
 
       <ClaimForm />
+
+      <section className="courier-done">
+        <h2>Entregues hoje ({history.today.length})</h2>
+        {history.today.length === 0 ? (
+          <p className="hint-text">Suas entregas concluídas aparecem aqui.</p>
+        ) : (
+          <>
+            {history.cashToday > 0 && (
+              <p className="courier-cash">
+                Dinheiro recebido hoje: <strong>{formatCurrency(history.cashToday)}</strong>
+              </p>
+            )}
+            <DeliveryList deliveries={history.today} />
+          </>
+        )}
+        {history.previousDays.length > 0 && (
+          <details className="order-details">
+            <summary>Últimos 7 dias ({history.previousDays.length})</summary>
+            <DeliveryList deliveries={history.previousDays} />
+          </details>
+        )}
+      </section>
     </div>
   );
 }
