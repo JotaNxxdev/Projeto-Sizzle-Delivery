@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
-import { safeNextPath } from '@/lib/safe-next';
+import { afterLoginPath, safeNextPath } from '@/lib/safe-next';
 
 // Volta do login com Google: troca o código por uma sessão (gravada em
 // cookies) e devolve a pessoa pra onde ela estava.
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     });
 
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(next, request.url));
+    if (!error) return NextResponse.redirect(new URL(afterLoginPath(next), request.url));
     console.error('[Sizzle] Erro ao concluir login com Google:', error.message);
   }
 

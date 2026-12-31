@@ -1,6 +1,7 @@
 'use client';
 
 import { Download } from 'lucide-react';
+import { toDayKey } from '@/lib/day-key';
 import type { RestaurantReport } from '@/lib/restaurant-data';
 import Button from '@/components/ui/Button';
 
@@ -36,7 +37,7 @@ export default function ExportCsvButton({ report }: { report: RestaurantReport }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `relatorio-sizzle-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `relatorio-sizzle-${toDayKey(new Date())}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }

@@ -1,3 +1,4 @@
+import { dayKeyDaysAgo, lastDayKeys, toDayKey } from './day-key';
 import { formatDateTime } from './format';
 import { supabase } from './supabase';
 import { isWithinBusinessHours } from './business-hours';
@@ -338,11 +339,9 @@ export async function getRestaurantReport(restaurantId: string): Promise<Restaur
     return EMPTY_REPORT;
   }
 
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfWeek = new Date(startOfToday);
-  startOfWeek.setDate(startOfWeek.getDate() - 6);
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const today = dayKeyDaysAgo(0);
+  const startOfWeek = dayKeyDaysAgo(6);
+  const startOfMonth = `${today.slice(0, 7)}-01`;
 
   const itemStats = new Map<string, { quantity: number; revenue: number }>();
   const paymentStats = new Map<string, { orders: number; revenue: number }>();
@@ -366,7 +365,7 @@ export async function getRestaurantReport(restaurantId: string): Promise<Restaur
     if (EXCLUDED_PAYMENT_STATUSES.has(order.payment_status) || EXCLUDED_ORDER_STATUSES.has(order.status)) continue;
 
     const total = Number(order.total);
-    const createdAt = new Date(order.created_at);
+    const day = toDayKey(order.created_at);
 
     ordersTotal += 1;
     revenueTotal += total;
@@ -377,15 +376,15 @@ export async function getRestaurantReport(restaurantId: string): Promise<Restaur
     paymentEntry.revenue += total;
     paymentStats.set(order.payment_method, paymentEntry);
 
-    if (createdAt >= startOfMonth) {
+    if (day >= startOfMonth) {
       ordersMonth += 1;
       revenueMonth += total;
     }
-    if (createdAt >= startOfWeek) {
+    if (day >= startOfWeek) {
       ordersWeek += 1;
       revenueWeek += total;
     }
-    if (createdAt >= startOfToday) {
+    if (day === today) {
       ordersToday += 1;
       revenueToday += total;
     }
@@ -653,6 +652,7 @@ export interface RestaurantDashboardData {
   revenueToday: number;
   ordersYesterday: number;
   revenueYesterday: number;
+  deliveredToday: number;
   averageTicket: number;
   rating: number;
   reviewCount: number;
@@ -676,31 +676,18 @@ export async function getRestaurantDashboardData(restaurantId: string): Promise<
     getRestaurantRatingAverages(),
   ]);
 
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfYesterday = new Date(startOfToday);
-  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-  const start30DaysAgo = new Date(startOfToday);
-  start30DaysAgo.setDate(start30DaysAgo.getDate() - 29);
+  const today = dayKeyDaysAgo(0);
+  const yesterday = dayKeyDaysAgo(1);
 
   const validOrders = orders.filter((o) => !EXCLUDED_DASHBOARD_STATUSES.has(o.status));
-  const ordersToday = validOrders.filter((o) => new Date(o.createdAtIso) >= startOfToday);
-  const ordersYesterday = validOrders.filter(
-    (o) => new Date(o.createdAtIso) >= startOfYesterday && new Date(o.createdAtIso) < startOfToday
-  );
+  const ordersToday = validOrders.filter((o) => toDayKey(o.createdAtIso) === today);
+  const ordersYesterday = validOrders.filter((o) => toDayKey(o.createdAtIso) === yesterday);
 
-  const salesByDay = new Map<string, number>();
-  for (let i = 0; i < 30; i++) {
-    const day = new Date(start30DaysAgo);
-    day.setDate(day.getDate() + i);
-    salesByDay.set(day.toISOString().slice(0, 10), 0);
-  }
+  const salesByDay = new Map<string, number>(lastDayKeys(30).map((day) => [day, 0]));
   for (const order of validOrders) {
-    const createdAt = new Date(order.createdAtIso);
-    if (createdAt < start30DaysAgo) continue;
-    const key = createdAt.toISOString().slice(0, 10);
-    if (!salesByDay.has(key)) continue;
-    salesByDay.set(key, (salesByDay.get(key) ?? 0) + order.total);
+    const day = toDayKey(order.createdAtIso);
+    const sold = salesByDay.get(day);
+    if (sold !== undefined) salesByDay.set(day, sold + order.total);
   }
 
   const countByStatus = { Pendente: 0, 'Em Preparação': 0, 'Saiu para entrega': 0, Entregue: 0 };
@@ -725,6 +712,7 @@ export async function getRestaurantDashboardData(restaurantId: string): Promise<
     revenueToday: ordersToday.reduce((sum, o) => sum + o.total, 0),
     ordersYesterday: ordersYesterday.length,
     revenueYesterday: ordersYesterday.reduce((sum, o) => sum + o.total, 0),
+    deliveredToday: ordersToday.filter((o) => o.status === 'Entregue').length,
     averageTicket: validOrders.length > 0 ? validOrders.reduce((sum, o) => sum + o.total, 0) / validOrders.length : 0,
     rating: ratingInfo ? Number(ratingInfo.average.toFixed(1)) : 0,
     reviewCount: ratingInfo?.count ?? 0,

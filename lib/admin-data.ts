@@ -1,3 +1,4 @@
+import { dayKeyDaysAgo, lastDayKeys, toDayKey } from './day-key';
 import { supabase } from './supabase';
 import type { UserRole } from './auth';
 import { formatCurrency, formatDateTime } from './format';
@@ -200,12 +201,8 @@ const EXCLUDED_ORDER_STATUSES = new Set(['Cancelado', 'Recusado']);
 export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
   if (!supabase) return EMPTY_DASHBOARD_STATS;
 
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfYesterday = new Date(startOfToday);
-  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-  const start30DaysAgo = new Date(startOfToday);
-  start30DaysAgo.setDate(start30DaysAgo.getDate() - 29);
+  const today = dayKeyDaysAgo(0);
+  const yesterday = dayKeyDaysAgo(1);
 
   const [restaurantsRes, customersRes, couriersRes, cancelledRes, inProgressRes, recentOrdersRes] = await Promise.all([
     supabase.from('restaurants').select('id, is_open'),
@@ -225,23 +222,14 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
   const recentOrders = recentOrdersRes.data ?? [];
   const validOrders = recentOrders.filter((o) => !EXCLUDED_ORDER_STATUSES.has(o.status));
 
-  const ordersToday = validOrders.filter((o) => new Date(o.created_at) >= startOfToday);
-  const ordersYesterday = validOrders.filter(
-    (o) => new Date(o.created_at) >= startOfYesterday && new Date(o.created_at) < startOfToday
-  );
+  const ordersToday = validOrders.filter((o) => toDayKey(o.created_at) === today);
+  const ordersYesterday = validOrders.filter((o) => toDayKey(o.created_at) === yesterday);
 
-  const salesByDay = new Map<string, number>();
-  for (let i = 0; i < 30; i++) {
-    const day = new Date(start30DaysAgo);
-    day.setDate(day.getDate() + i);
-    salesByDay.set(day.toISOString().slice(0, 10), 0);
-  }
+  const salesByDay = new Map<string, number>(lastDayKeys(30).map((day) => [day, 0]));
   for (const order of validOrders) {
-    const createdAt = new Date(order.created_at);
-    if (createdAt < start30DaysAgo) continue;
-    const key = createdAt.toISOString().slice(0, 10);
-    if (!salesByDay.has(key)) continue;
-    salesByDay.set(key, (salesByDay.get(key) ?? 0) + Number(order.total));
+    const day = toDayKey(order.created_at);
+    const sold = salesByDay.get(day);
+    if (sold !== undefined) salesByDay.set(day, sold + Number(order.total));
   }
 
   const statusCounts = new Map<string, number>();

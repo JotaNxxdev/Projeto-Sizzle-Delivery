@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import Script from 'next/script';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
+import { afterLoginPath } from '@/lib/safe-next';
 import { createAuthBrowserClient } from '@/lib/supabase-auth-browser';
 
 function GoogleLogo() {
@@ -96,7 +97,7 @@ export default function GoogleSignInButton({
         nonce,
       });
       if (error) throw error;
-      router.push(next);
+      router.push(afterLoginPath(next));
       router.refresh();
     } catch (err) {
       console.error('[Sizzle] Erro ao entrar com Google:', err);

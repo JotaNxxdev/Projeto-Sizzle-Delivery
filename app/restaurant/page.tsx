@@ -26,7 +26,7 @@ export default async function RestaurantDashboardPage() {
         <StatCard icon={ShoppingBag} label="Pedidos hoje" value={String(data.ordersToday)} delta={computeDelta(data.ordersToday, data.ordersYesterday)} />
         <StatCard icon={Clock} label="Em preparo" value={String(data.countByStatus['Em Preparação'])} />
         <StatCard icon={Truck} label="Em entrega" value={String(data.countByStatus['Saiu para entrega'])} />
-        <StatCard icon={CheckCircle2} label="Entregues hoje" value={String(data.countByStatus.Entregue)} />
+        <StatCard icon={CheckCircle2} label="Entregues hoje" value={String(data.deliveredToday)} />
         <StatCard icon={DollarSign} label="Faturamento hoje" value={formatCurrency(data.revenueToday)} delta={computeDelta(data.revenueToday, data.revenueYesterday)} />
         <StatCard icon={Star} label="Avaliação média" value={data.reviewCount > 0 ? data.rating.toFixed(1) : '—'} caption={data.reviewCount > 0 ? `${data.reviewCount} avaliações` : 'sem avaliações'} />
       </div>
