@@ -52,6 +52,16 @@ describe('notifyAndMark', () => {
     expect(marked).toHaveLength(1);
   });
 
+  it('para de insistir depois de 5 falhas, mas tenta no próximo status', async () => {
+    const adapter = makeAdapter();
+    adapter.sendText.mockRejectedValue(new Error('bad-request'));
+    const failing = { ...order, id: 'o2' };
+    for (let i = 0; i < 8; i++) await notifyAndMark(adapter, failing);
+    expect(adapter.sendText).toHaveBeenCalledTimes(5);
+    await notifyAndMark(adapter, { ...failing, status: 'Entregue' });
+    expect(adapter.sendText).toHaveBeenCalledTimes(6);
+  });
+
   it('desiste de telefone sem WhatsApp', async () => {
     const adapter = makeAdapter(null);
     await notifyAndMark(adapter, order);

@@ -129,7 +129,9 @@ export class BaileysAdapter implements MessagingAdapter {
 
         const incoming: IncomingMessage = {
           waJid: jid,
-          phone: normalizeWhatsappPhone(jid),
+          // Conta nova pode vir com um endereço interno (@lid) no lugar do
+          // telefone; aí o telefone de verdade está no campo alternativo.
+          phone: normalizeWhatsappPhone(jid.endsWith('@lid') ? (msg.key.remoteJidAlt ?? jid) : jid),
           text,
           messageId,
         };
