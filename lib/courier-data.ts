@@ -8,6 +8,10 @@ export interface CourierOrderRow {
   receiverName: string | null;
   contact: string;
   address: string;
+  street: string | null;
+  streetNumber: string | null;
+  neighborhood: string | null;
+  city: string | null;
   referencePoint: string | null;
   deliveryMethod: string;
   paymentMethod: string;
@@ -18,7 +22,7 @@ export interface CourierOrderRow {
 }
 
 const COURIER_ORDER_SELECT =
-  'id, order_code, status, receiver_name, contact_number, delivery_address, reference_point, delivery_method, payment_method, payment_status, change_for, total, created_at';
+  'id, order_code, status, receiver_name, contact_number, delivery_address, street, street_number, neighborhood, city, reference_point, delivery_method, payment_method, payment_status, change_for, total, created_at';
 
 function mapCourierOrder(o: {
   id: string;
@@ -27,6 +31,10 @@ function mapCourierOrder(o: {
   receiver_name: string | null;
   contact_number: string;
   delivery_address: string;
+  street: string | null;
+  street_number: string | null;
+  neighborhood: string | null;
+  city: string | null;
   reference_point: string | null;
   delivery_method: string;
   payment_method: string;
@@ -42,6 +50,10 @@ function mapCourierOrder(o: {
     receiverName: o.receiver_name,
     contact: o.contact_number,
     address: o.delivery_address,
+    street: o.street,
+    streetNumber: o.street_number,
+    neighborhood: o.neighborhood,
+    city: o.city,
     referencePoint: o.reference_point,
     deliveryMethod: o.delivery_method,
     paymentMethod: o.payment_method,

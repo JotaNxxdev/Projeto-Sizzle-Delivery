@@ -18,6 +18,11 @@ async function requireCourier() {
   return { profile, db: supabase };
 }
 
+// Só mexe em entrega ainda em andamento: com a tela aberta há um tempo, um
+// pedido já cancelado voltaria a "Saiu para entrega" ou "Entregue".
+const ACTIVE_STATUSES = ['Pendente', 'Em Preparação', 'Saiu para entrega'];
+const NOT_ACTIVE_MESSAGE = 'Esse pedido foi cancelado ou não está mais com você.';
+
 function fail(path: string, message: string): never {
   redirect(`${path}?error=${encodeURIComponent(message)}`);
 }
@@ -62,6 +67,8 @@ export async function claimDelivery(formData: FormData) {
   revalidatePath('/courier');
   revalidatePath('/restaurant');
   revalidatePath('/restaurant/orders');
+  // Limpa da URL o erro de uma tentativa anterior.
+  redirect('/courier');
 }
 
 export async function markPickedUp(formData: FormData) {
@@ -70,13 +77,16 @@ export async function markPickedUp(formData: FormData) {
   const orderId = String(formData.get('orderId') || '');
   if (!orderId) fail('/courier', 'Pedido é obrigatório.');
 
-  const { error } = await db
+  const { data: updated, error } = await db
     .from('orders')
     .update({ status: 'Saiu para entrega', picked_up_at: new Date().toISOString() })
     .eq('id', orderId)
-    .eq('courier_id', profile.id);
+    .eq('courier_id', profile.id)
+    .in('status', ACTIVE_STATUSES)
+    .select('id');
 
   if (error) fail('/courier', 'Não foi possível atualizar o pedido.');
+  if (!updated?.length) fail('/courier', NOT_ACTIVE_MESSAGE);
 
   await logAudit(db, {
     userId: profile.id,
@@ -92,6 +102,8 @@ export async function markPickedUp(formData: FormData) {
   revalidatePath('/courier');
   revalidatePath('/restaurant');
   revalidatePath('/restaurant/orders');
+  // Limpa da URL o erro de uma tentativa anterior.
+  redirect('/courier');
 }
 
 export async function markDelivered(formData: FormData) {
@@ -100,13 +112,16 @@ export async function markDelivered(formData: FormData) {
   const orderId = String(formData.get('orderId') || '');
   if (!orderId) fail('/courier', 'Pedido é obrigatório.');
 
-  const { error } = await db
+  const { data: updated, error } = await db
     .from('orders')
     .update({ status: 'Entregue', delivered_at: new Date().toISOString() })
     .eq('id', orderId)
-    .eq('courier_id', profile.id);
+    .eq('courier_id', profile.id)
+    .in('status', ACTIVE_STATUSES)
+    .select('id');
 
   if (error) fail('/courier', 'Não foi possível marcar como entregue.');
+  if (!updated?.length) fail('/courier', NOT_ACTIVE_MESSAGE);
 
   await logAudit(db, {
     userId: profile.id,
@@ -123,4 +138,6 @@ export async function markDelivered(formData: FormData) {
   revalidatePath('/restaurant');
   revalidatePath('/restaurant/orders');
   revalidatePath('/orders');
+  // Limpa da URL o erro de uma tentativa anterior.
+  redirect('/courier');
 }
