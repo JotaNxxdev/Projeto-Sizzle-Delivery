@@ -15,5 +15,8 @@ export interface IncomingMessage {
 export interface MessagingAdapter {
   start(): Promise<void>;
   sendText(waJid: string, text: string): Promise<void>;
+  isConnected(): boolean;
+  // Endereço da conta desse telefone no WhatsApp, ou null se não tiver conta.
+  findJid(phone: string): Promise<string | null>;
   onMessage(handler: (message: IncomingMessage) => Promise<void>): void;
 }

@@ -2,7 +2,7 @@ import path from 'node:path';
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from 'baileys';
 import type { WASocket } from 'baileys';
 import qrcodeTerminal from 'qrcode-terminal';
-import { normalizeWhatsappPhone } from '../wa-phone';
+import { normalizeWhatsappPhone, toWhatsappJid } from '../wa-phone';
 import type { IncomingMessage, MessagingAdapter } from './adapter';
 
 export interface BaileysAdapterOptions {
@@ -24,6 +24,7 @@ function extractText(message: NonNullable<import('baileys').WAMessage['message']
 
 export class BaileysAdapter implements MessagingAdapter {
   private socket: WASocket | null = null;
+  private connected = false;
   private handler: ((message: IncomingMessage) => Promise<void>) | null = null;
 
   constructor(private readonly options: BaileysAdapterOptions) {}
@@ -53,10 +54,12 @@ export class BaileysAdapter implements MessagingAdapter {
 
       if (update.connection === 'open') {
         console.log(`[Bot ${this.options.restaurantId}] Conectado ao WhatsApp.`);
+        this.connected = true;
         this.options.onOpen?.();
       }
 
       if (update.connection === 'close') {
+        this.connected = false;
         const statusCode = (update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output
           ?.statusCode;
         const loggedOut = statusCode === DisconnectReason.loggedOut;
@@ -103,6 +106,20 @@ export class BaileysAdapter implements MessagingAdapter {
         }
       }
     });
+  }
+
+  isConnected(): boolean {
+    return this.connected;
+  }
+
+  // Pergunta ao WhatsApp em vez de montar o endereço na mão: conta antiga no
+  // Brasil pode estar registrada sem o nono dígito, e a mensagem se perderia.
+  async findJid(phone: string): Promise<string | null> {
+    if (!this.socket) throw new Error('Socket do WhatsApp ainda não conectado.');
+    const results = await this.socket.onWhatsApp(toWhatsappJid(phone));
+    // Sem resposta é falha de rede, não "número sem conta".
+    if (!results) throw new Error('O WhatsApp não respondeu à consulta do número.');
+    return results.find((result) => result.exists)?.jid ?? null;
   }
 
   async sendText(waJid: string, text: string): Promise<void> {

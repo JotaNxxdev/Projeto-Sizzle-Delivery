@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { statusWhatsappUrl } from '@/lib/delivery-helpers';
 import { formatCurrency } from '@/lib/format';
 import type { OwnerOrderRow } from '@/lib/restaurant-data';
 import { acceptOrder, updateOrderStatusAsOwner } from '@/app/restaurant/actions';
@@ -64,6 +65,11 @@ export default function OrderKanban({ restaurantId, ordersByStatus }: Props) {
                     <Link href={`/print/orders/${order.id}`} target="_blank" className="kanban-card-link">
                       Ver comanda
                     </Link>
+                  )}
+                  {column.status !== 'Pendente' && (
+                    <a href={statusWhatsappUrl(order)} target="_blank" rel="noopener noreferrer" className="kanban-card-link">
+                      Avisar no WhatsApp
+                    </a>
                   )}
                 </div>
               ))}

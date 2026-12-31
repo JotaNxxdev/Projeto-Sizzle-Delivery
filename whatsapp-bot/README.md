@@ -1,6 +1,7 @@
 # Bot de WhatsApp — Sizzle Delivery
 
-Bot que permite o cliente **fazer pedido** e **receber status** direto pelo WhatsApp,
+Bot que permite o cliente **fazer pedido** e **receber status** direto pelo WhatsApp
+(inclusive de pedido feito no site, se o cliente marcar a opção no checkout),
 usando a biblioteca não-oficial [Baileys](https://github.com/WhiskeySockets/Baileys)
 (conexão via QR Code, igual o WhatsApp Web).
 
@@ -41,7 +42,8 @@ Nada em `conversation/`, `order-client.ts`, `sessions.ts` etc. precisa mudar.
 
 Antes de rodar o bot, confirme que:
 
-1. A migration `supabase/migrations/014_whatsapp_bot.sql` já foi rodada no Supabase.
+1. A migration `supabase/migrations/014_whatsapp_bot.sql` e a `018_whatsapp_status_updates.sql`
+   já foram rodadas no Supabase.
 2. A variável de ambiente `WHATSAPP_BOT_API_TOKEN` está configurada na Vercel do
    site com um valor longo e aleatório — **o mesmo valor** vai no `.env` do bot.
 3. Cada restaurante que vai usar o bot tem uma **chave Pix manual** cadastrada
@@ -102,12 +104,8 @@ abaixo), o próprio dono do restaurante faz tudo sem acesso ao VPS:
    npm run connect -- <restaurantId>
    ```
 3. Um QR Code aparece no terminal. Escaneie do mesmo jeito da opção 1.
-4. Depois de conectar, o script encerra sozinho e mostra o comando SQL pra habilitar o bot:
-   ```sql
-   update restaurants set whatsapp_bot_enabled = true where id = '<restaurantId>';
-   ```
-5. Rode esse SQL no Supabase. Da próxima vez que o processo principal (`npm start`)
-   subir, esse restaurante já entra na lista e usa a sessão salva — **sem pedir QR Code de novo**.
+4. Depois de conectar, o script ativa a loja e encerra sozinho. Da próxima vez que o
+   processo principal (`npm start`) subir, esse restaurante já entra na lista e usa a sessão salva — **sem pedir QR Code de novo**.
 
 Repita pra cada restaurante que for usar o bot.
 
@@ -135,19 +133,31 @@ tela "Configurar WhatsApp" mostra um aviso e a Opção 2 continua funcionando
 normalmente — o bot em si nunca depende desse servidor pra atender mensagem,
 só pro pareamento inicial pelo painel.
 
+## Rodando de graça num computador Windows
+
+Serve pra começar sem pagar servidor: o robô funciona enquanto o computador
+estiver ligado, com internet e sem suspender.
+
+1. Instale o [Node.js LTS](https://nodejs.org).
+2. Abra `iniciar-robo.bat`. Na primeira vez ele cria e abre o `.env`: preencha e salve.
+3. Abra `conectar-whatsapp.bat`, cole o id da loja e escaneie o QR Code.
+4. Abra `iniciar-robo.bat` de novo e deixe a janela aberta.
+
+Se o computador ficar desligado, os avisos das últimas 48h saem quando ele
+voltar. O checkout só oferece o aviso se o robô deu sinal nos últimos 5 minutos.
+
 ## Subindo no VPS com PM2
 
 ```bash
 npm install
-npm run build          # compila TypeScript pra dist/
 npm install -g pm2      # se ainda não tiver
-pm2 start dist/index.js --name sizzle-whatsapp-bot
+pm2 start npm --name sizzle-whatsapp-bot -- start
 pm2 save
 pm2 startup             # pra sobreviver a reinício do servidor
 ```
 
 Pra ver os logs: `pm2 logs sizzle-whatsapp-bot`.
-Pra reiniciar depois de uma atualização de código: `git pull && npm install && npm run build && pm2 restart sizzle-whatsapp-bot`.
+Pra reiniciar depois de uma atualização de código: `git pull && npm install && pm2 restart sizzle-whatsapp-bot`.
 
 ## Protegendo e fazendo backup da pasta `sessions/`
 

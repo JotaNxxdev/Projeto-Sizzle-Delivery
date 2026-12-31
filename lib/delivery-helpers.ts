@@ -1,4 +1,6 @@
 import { formatCurrency } from './format';
+import { getOrderStatusMessage } from './order-progress';
+import type { DeliveryMethod, OrderStatus } from './types';
 
 export interface MapAddress {
   street: string | null;
@@ -61,4 +63,25 @@ export function getCollectInfo(order: {
     default:
       return { title: `Pix de ${total} não confirmado`, detail: 'Confirme com o restaurante antes de entregar.', tone: 'check' };
   }
+}
+
+// Abre o WhatsApp do próprio restaurante com o aviso já escrito: funciona pra
+// qualquer loja, sem robô nem custo.
+export function statusWhatsappUrl(order: {
+  orderCode: string;
+  contact: string;
+  receiverName: string | null;
+  status: string;
+  deliveryMethod: string;
+  rejectionReason: string | null;
+}): string {
+  const greeting = order.receiverName ? `Olá, ${order.receiverName}!` : 'Olá!';
+  // Aqui quem fala é o próprio restaurante, não o app.
+  const status =
+    order.status === 'Recusado'
+      ? 'Não conseguimos aceitar seu pedido'
+      : getOrderStatusMessage(order.status as OrderStatus, order.deliveryMethod as DeliveryMethod);
+  const reason = order.status === 'Recusado' && order.rejectionReason ? ` Motivo: ${order.rejectionReason}.` : '';
+  const text = `${greeting} ${status}.${reason} Pedido ${order.orderCode}.`;
+  return `https://wa.me/${toInternationalPhone(order.contact)}?text=${encodeURIComponent(text)}`;
 }

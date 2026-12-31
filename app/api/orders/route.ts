@@ -42,6 +42,7 @@ interface CreateOrderBody {
   changeFor?: number | null;
   couponCode?: string;
   scheduledFor?: string;
+  whatsappOptIn?: boolean;
 }
 
 function composeAddress(body: CreateOrderBody): string {
@@ -174,6 +175,7 @@ export async function POST(request: NextRequest) {
       user_id: profile?.id ?? null,
       scheduled_for: scheduledFor ? scheduledFor.toISOString() : null,
       origin,
+      whatsapp_opt_in: !isBotRequest && body.whatsappOptIn === true,
     })
     .select()
     .single();

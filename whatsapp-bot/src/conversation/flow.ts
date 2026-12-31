@@ -322,11 +322,14 @@ export function buildOrderRequestItems(cart: CartLine[]): { menuItemId: string; 
   return cart.map((line) => ({ menuItemId: line.menuItemId, quantity: line.quantity }));
 }
 
-export function formatStatusNotification(orderCode: string, status: string): string {
+export function formatStatusNotification(orderCode: string, status: string, deliveryMethod = 'delivery'): string {
+  const pickup = deliveryMethod === 'pickup';
   const STATUS_MESSAGE: Record<string, string> = {
     'Em Preparação': `Seu pedido *${orderCode}* foi aceito e já está em preparo! 👨‍🍳`,
-    'Saiu para entrega': `Seu pedido *${orderCode}* saiu para entrega! 🛵`,
-    Entregue: `Seu pedido *${orderCode}* foi entregue. Bom apetite! 😋`,
+    'Saiu para entrega': pickup
+      ? `Seu pedido *${orderCode}* está pronto para retirar! 🛍️`
+      : `Seu pedido *${orderCode}* saiu para entrega! 🛵`,
+    Entregue: `Seu pedido *${orderCode}* foi ${pickup ? 'retirado' : 'entregue'}. Bom apetite! 😋`,
     Recusado: `Seu pedido *${orderCode}* foi recusado pelo restaurante.`,
     Cancelado: `Seu pedido *${orderCode}* foi cancelado.`,
   };

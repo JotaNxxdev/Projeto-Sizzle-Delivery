@@ -6,6 +6,7 @@
 // Uso: npm run connect -- <restaurantId>
 import path from 'node:path';
 import qrcodeTerminal from 'qrcode-terminal';
+import { db } from '../src/db';
 import { getRestaurantByIdIgnoringBotFlag } from '../src/restaurants';
 import { BaileysAdapter } from '../src/messaging/baileys-adapter';
 
@@ -74,11 +75,13 @@ async function main(): Promise<void> {
   // instante depois do 'open').
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
-  console.log(
-    '\n✅ Pareado com sucesso! Agora rode no SQL Editor do Supabase:\n' +
-      `  update restaurants set whatsapp_bot_enabled = true where id = '${restaurantId}';\n` +
-      'e suba o processo principal (npm start / PM2) pra esse restaurante passar a atender de verdade.'
-  );
+  const { error } = await db.from('restaurants').update({ whatsapp_bot_enabled: true }).eq('id', restaurantId);
+  if (error) {
+    console.error('\nWhatsApp conectado, mas não foi possível ativar a loja:', error.message);
+    process.exit(1);
+  }
+
+  console.log('\n✅ WhatsApp conectado! Agora ligue o robô (iniciar-robo.bat no Windows, ou "npm start").');
   process.exit(0);
 }
 
