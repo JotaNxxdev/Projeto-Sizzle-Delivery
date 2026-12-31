@@ -211,7 +211,7 @@ export async function getRestaurantSettings(restaurantId: string): Promise<Resta
   const { data, error } = await supabase
     .from('restaurants')
     .select(
-      'id, name, category, delivery_time, delivery_fee, image_url, brand_color, description, online_payment_enabled, mp_access_token, is_open, business_hours, min_order_value, manual_pix_key, trial_ends_at'
+      'id, name, category, delivery_time, delivery_fee, image_url, brand_color, description, online_payment_enabled, mp_connected, is_open, business_hours, min_order_value, manual_pix_key, trial_ends_at'
     )
     .eq('id', restaurantId)
     .single();
@@ -234,7 +234,7 @@ export async function getRestaurantSettings(restaurantId: string): Promise<Resta
     brandColor: data.brand_color,
     description: data.description,
     onlinePaymentEnabled: data.online_payment_enabled,
-    mercadoPagoConnected: Boolean(data.mp_access_token),
+    mercadoPagoConnected: data.mp_connected,
     isOpen,
     businessHours,
     isOpenNow: isOpen && isWithinBusinessHours(businessHours),

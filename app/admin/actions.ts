@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { supabase } from '@/lib/supabase';
+import { ORDER_STATUSES } from '@/lib/types';
 import { getCurrentProfile } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { isValidImageUrl } from '@/lib/image-url';
@@ -234,7 +235,7 @@ export async function updateOrderStatusAsAdmin(formData: FormData) {
 
   const orderId = String(formData.get('orderId') || '');
   const status = String(formData.get('status') || '');
-  if (!orderId || !status) fail('/admin/orders', 'Pedido e status são obrigatórios.');
+  if (!orderId || !(ORDER_STATUSES as string[]).includes(status)) fail('/admin/orders', 'Pedido ou status inválido.');
 
   const { error } = await db.from('orders').update({ status }).eq('id', orderId);
   if (error) fail('/admin/orders', 'Não foi possível atualizar o status.');

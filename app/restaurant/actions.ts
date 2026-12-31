@@ -9,7 +9,7 @@ import { logAudit } from '@/lib/audit';
 import { isValidImageUrl } from '@/lib/image-url';
 import { sendPushToUser } from '@/lib/push';
 import { getOrderStatusMessage } from '@/lib/order-progress';
-import type { BusinessHours, DeliveryMethod, OrderStatus } from '@/lib/types';
+import { ORDER_STATUSES, type BusinessHours, type DeliveryMethod, type OrderStatus } from '@/lib/types';
 import { getPromotionPlanPrice } from '@/lib/promotions';
 import { createCheckoutPreference, isMercadoPagoPlatformConfigured } from '@/lib/mercadopago';
 
@@ -47,7 +47,7 @@ export async function updateOrderStatusAsOwner(formData: FormData) {
 
   const orderId = String(formData.get('orderId') || '');
   const status = String(formData.get('status') || '');
-  if (!orderId || !status) fail('/restaurant/orders', 'Pedido e status são obrigatórios.');
+  if (!orderId || !(ORDER_STATUSES as string[]).includes(status)) fail('/restaurant/orders', 'Pedido ou status inválido.');
 
   const { error } = await db.from('orders').update({ status }).eq('id', orderId).eq('restaurant_id', restaurantId);
   if (error) fail('/restaurant/orders', 'Não foi possível atualizar o status.');

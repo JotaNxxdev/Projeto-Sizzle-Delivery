@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getCurrentProfile } from '@/lib/auth';
+import { isKnownPushEndpoint } from '@/lib/push-endpoint';
+import { enforceRateLimit } from '@/lib/rate-limit';
 
 interface SubscribeBody {
   endpoint?: string;
@@ -17,12 +19,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Você precisa estar logado.' }, { status: 401 });
   }
 
+  const limited = await enforceRateLimit('push', profile.id);
+  if (limited) return limited;
+
   const body = (await request.json().catch(() => null)) as SubscribeBody | null;
   const endpoint = body?.endpoint;
   const p256dh = body?.keys?.p256dh;
   const auth = body?.keys?.auth;
 
-  if (!endpoint || !p256dh || !auth) {
+  if (!endpoint || !p256dh || !auth || !isKnownPushEndpoint(endpoint)) {
     return NextResponse.json({ error: 'Inscrição de notificação inválida.' }, { status: 400 });
   }
 

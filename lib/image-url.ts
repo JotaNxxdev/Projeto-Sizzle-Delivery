@@ -7,6 +7,6 @@ const MAX_IMAGE_URL_LENGTH = 600;
 export function isValidImageUrl(value: string): boolean {
   if (!value) return true; // campo opcional na maioria dos formulários
   if (value.length > MAX_IMAGE_URL_LENGTH) return false;
-  if (value.startsWith('data:')) return false;
-  return true;
+  // Arquivo do próprio site ou endereço seguro: nada de data:, javascript: etc.
+  return /^(\/(?!\/)|https:\/\/)/i.test(value);
 }
