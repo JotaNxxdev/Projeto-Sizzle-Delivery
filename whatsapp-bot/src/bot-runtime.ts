@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { db } from './db';
+import { config } from './config';
 import { createMessageHandler } from './engine';
+import { createNoticeOnlyHandler } from './notice-only';
 import { BaileysAdapter } from './messaging/baileys-adapter';
 import { startSweep, watchOrderStatus } from './status-watcher';
 
@@ -55,7 +57,9 @@ export async function startRestaurant(restaurantId: string, name: string): Promi
     },
   });
 
-  adapter.onMessage(createMessageHandler(restaurantId, adapter));
+  adapter.onMessage(
+    config.ordersEnabled ? createMessageHandler(restaurantId, adapter) : createNoticeOnlyHandler(restaurantId, adapter)
+  );
 
   try {
     await adapter.start();

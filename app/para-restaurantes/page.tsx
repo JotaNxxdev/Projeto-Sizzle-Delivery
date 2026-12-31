@@ -334,7 +334,7 @@ export default function ParaRestaurantesPage() {
                 <span style={{ fontSize: 13, color: 'var(--color-text-subtle)' }}>/mês</span>
               </div>
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 28px', display: 'flex', flexDirection: 'column', gap: 13, flex: 1 }}>
-                {['Tudo do plano Profissional', 'Pedidos via WhatsApp (bot)', 'Pagamento integrado (Mercado Pago)', 'Suporte prioritário'].map((item) => (
+                {['Tudo do plano Profissional', 'Avisos do pedido no WhatsApp', 'Pagamento integrado (Mercado Pago)', 'Suporte prioritário'].map((item) => (
                   <li key={item} style={{ display: 'flex', gap: 9, fontSize: 14, color: 'var(--color-text-muted)' }}><CheckIcon />{item}</li>
                 ))}
               </ul>

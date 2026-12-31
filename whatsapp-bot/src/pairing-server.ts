@@ -52,6 +52,12 @@ function handleStatus(url: URL, res: http.ServerResponse): void {
 }
 
 export function startPairingServer(): void {
+  // Sem token não há como saber quem está chamando: nem abre a porta.
+  if (!config.botApiToken) {
+    console.log('[Bot] Pareamento pelo painel desligado (sem WHATSAPP_BOT_API_TOKEN). Use "npm run connect".');
+    return;
+  }
+
   const server = http.createServer((req, res) => {
     if (req.headers['x-sizzle-bot-token'] !== config.botApiToken) {
       return send(res, 401, { error: 'Token inválido.' });

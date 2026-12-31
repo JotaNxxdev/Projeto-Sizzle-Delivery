@@ -14,6 +14,12 @@ rotas do site (`/api/orders/preview` e `/api/orders`), autenticado por um token
 interno. O servidor do site é a única fonte de verdade sobre preço, cardápio,
 cupom e regras do restaurante — o bot só conversa e repassa.
 
+## Só avisos (padrão) ou também pedidos
+
+Por padrão o robô **só manda avisos de status**; quem escreve pro número recebe o
+link do site. Pra aceitar pedido pela conversa, use `WHATSAPP_ORDERS_ENABLED=true`
+no `.env` — só então o `WHATSAPP_BOT_API_TOKEN` é obrigatório.
+
 ## Arquitetura (resumo)
 
 ```
@@ -59,6 +65,7 @@ Copie `.env.example` pra `.env` e preencha (veja os comentários no arquivo):
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Mesmo projeto Supabase do site |
 | `SIZZLE_API_BASE_URL` | URL do site em produção (ex.: `https://seu-dominio.vercel.app`) |
 | `WHATSAPP_BOT_API_TOKEN` | Igual à variável de mesmo nome na Vercel |
+| `WHATSAPP_ORDERS_ENABLED` | `true` liga o pedido pela conversa (padrão `false`, só avisos) |
 | `SESSION_EXPIRY_MINUTES` | Depois de quanto tempo sem mensagem a conversa reseta (padrão 30) |
 | `RATE_LIMIT_MAX_MESSAGES` / `RATE_LIMIT_WINDOW_SECONDS` | Limite de mensagens por cliente, pra evitar spam |
 | `PAUSE_AUTO_EXPIRE_HOURS` | Depois de quanto tempo uma pausa de "atendente" esquecida expira sozinha |
