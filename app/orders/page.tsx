@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ClipboardList } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ClipboardList, RotateCcw } from 'lucide-react';
 import BackButton from '@/components/BackButton';
+import OrderTracker from '@/components/OrderTracker';
+import PushNotificationToggle from '@/components/PushNotificationToggle';
 import StarRating from '@/components/StarRating';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/Textarea';
@@ -10,18 +13,13 @@ import Skeleton from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import { formatCurrency } from '@/lib/format';
-import { DELIVERY_METHOD_LABEL, PAYMENT_METHOD_LABEL, getPaymentStatusLabel, type Order } from '@/lib/types';
+import { DELIVERY_METHOD_LABEL, PAYMENT_METHOD_LABEL, getPaymentStatusLabel, type CartItem, type Order } from '@/lib/types';
+import { getOrderStatusMessage, isActiveOrder } from '@/lib/order-progress';
+import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 
-const STATUS_CLASS: Record<string, string> = {
-  Pendente: 'pending',
-  'Em Preparação': 'in-progress',
-  'Saiu para entrega': 'out-for-delivery',
-  Entregue: 'delivered',
-  Recusado: 'cancelled',
-  Cancelado: 'cancelled',
-};
+const POLL_INTERVAL_MS = 15000;
 
 const PAYMENT_STATUS_CLASS: Record<string, string> = {
   pending: 'pending',
@@ -33,7 +31,7 @@ const PAYMENT_STATUS_CLASS: Record<string, string> = {
 };
 
 async function fetchOrders(): Promise<Order[]> {
-  const response = await fetch('/api/orders');
+  const response = await fetch('/api/orders', { cache: 'no-store' });
   const body = await response.json();
   if (!response.ok) {
     throw new Error(body?.error || 'Erro ao carregar pedidos.');
@@ -50,22 +48,84 @@ export default function OrdersPage() {
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, { rating: number; comment: string }>>({});
   const [submittingReviewId, setSubmittingReviewId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const router = useRouter();
+  const { cart, replaceCart } = useCart();
+  const latestRequest = useRef(0);
 
-    fetchOrders()
-      .then((result) => {
-        if (!cancelled) setOrders(result);
-      })
-      .catch((err) => {
-        console.error('[Sizzle] Erro ao carregar pedidos:', err);
-        if (!cancelled) setError('Não foi possível carregar seus pedidos agora.');
-      });
-
-    return () => {
-      cancelled = true;
-    };
+  // Só a busca mais recente vale: uma atualização automática lenta não pode
+  // chegar depois de um cancelamento e mostrar o status antigo de volta.
+  const refreshOrders = useCallback(async () => {
+    const request = ++latestRequest.current;
+    const result = await fetchOrders();
+    if (request !== latestRequest.current) return;
+    setOrders(result);
+    setError(null);
   }, []);
+
+  useEffect(() => {
+    refreshOrders().catch((err) => {
+      console.error('[Sizzle] Erro ao carregar pedidos:', err);
+      setError('Não foi possível carregar seus pedidos agora.');
+    });
+  }, [refreshOrders]);
+
+  const hasActiveOrder = orders?.some((order) => isActiveOrder(order.status)) ?? false;
+
+  // Acompanhamento sozinho, só enquanto há pedido em andamento e a tela
+  // está visível. Voltar pro app atualiza na hora, sem esperar o intervalo.
+  useEffect(() => {
+    if (!hasActiveOrder) return;
+
+    function refreshIfVisible() {
+      if (document.hidden) return;
+      // Falha momentânea de rede: mantém o que já está na tela e tenta de novo.
+      refreshOrders().catch(() => {});
+    }
+
+    const interval = setInterval(refreshIfVisible, POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
+  }, [hasActiveOrder, refreshOrders]);
+
+  async function handleReorder(orderCode: string) {
+    setReorderingId(orderCode);
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(orderCode)}/reorder`);
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || 'Não foi possível repetir esse pedido.');
+
+      const { items, unavailable, isOpenNow } = body as { items: CartItem[]; unavailable: string[]; isOpenNow: boolean };
+      if (items.length === 0) {
+        throw new Error('Os itens desse pedido mudaram ou saíram do cardápio.');
+      }
+      if (cart.length > 0) {
+        const ok = await confirm({
+          title: 'Trocar o carrinho?',
+          message: 'Seu carrinho já tem itens. Pedir de novo troca tudo pelos itens desse pedido.',
+          confirmLabel: 'Trocar carrinho',
+          cancelLabel: 'Voltar',
+        });
+        if (!ok) return;
+      }
+
+      replaceCart(items);
+      if (unavailable.length > 0) {
+        showToast(`Ficou de fora, porque mudou ou saiu do cardápio: ${[...new Set(unavailable)].join(', ')}.`, 'error');
+      } else if (!isOpenNow) {
+        showToast('O restaurante está fechado agora. Você pode agendar o pedido.', 'error');
+      }
+      router.push('/cart');
+    } catch (err) {
+      console.error('[Sizzle] Erro ao repetir pedido:', err);
+      showToast(err instanceof Error ? err.message : 'Não foi possível repetir esse pedido.', 'error');
+    } finally {
+      setReorderingId(null);
+    }
+  }
 
   async function handleCancel(orderCode: string) {
     const ok = await confirm({
@@ -84,8 +144,7 @@ export default function OrdersPage() {
         throw new Error(body?.error || 'Não foi possível cancelar o pedido.');
       }
       showToast('Pedido cancelado.', 'success');
-      const refreshed = await fetchOrders();
-      setOrders(refreshed);
+      await refreshOrders();
     } catch (err) {
       console.error('[Sizzle] Erro ao cancelar pedido:', err);
       const message = err instanceof Error ? err.message : 'Não foi possível cancelar o pedido.';
@@ -114,8 +173,7 @@ export default function OrdersPage() {
         throw new Error(body?.error || 'Não foi possível enviar sua avaliação.');
       }
       showToast('Avaliação enviada, obrigado!', 'success');
-      const refreshed = await fetchOrders();
-      setOrders(refreshed);
+      await refreshOrders();
     } catch (err) {
       console.error('[Sizzle] Erro ao enviar avaliação:', err);
       const message = err instanceof Error ? err.message : 'Não foi possível enviar sua avaliação.';
@@ -143,29 +201,45 @@ export default function OrdersPage() {
           {!error && orders && orders.length === 0 && (
             <EmptyState icon={ClipboardList} title="Você ainda não fez nenhum pedido" description="Seus pedidos aparecem aqui assim que você finalizar uma compra." />
           )}
+          {hasActiveOrder && <PushNotificationToggle variant="prompt" />}
           {orders?.map((order) => (
             <div className="order-item" key={order.id}>
               <div className="order-header">
-                <h4>Pedido #{order.id}</h4>
-                <span className={`order-status ${STATUS_CLASS[order.status] ?? ''}`}>{order.status}</span>
+                <div>
+                  <h4>{order.restaurantName}</h4>
+                  <p className="order-date">
+                    {order.date} · {formatCurrency(order.total)}
+                  </p>
+                </div>
               </div>
-              <div className="order-details">
+              <p className={`order-message${isActiveOrder(order.status) ? ' active' : ''}`} aria-live="polite">
+                {getOrderStatusMessage(order.status, order.deliveryMethod)}
+              </p>
+              {order.status === 'Recusado' && order.rejectionReason && (
+                <p className="order-date">Motivo: {order.rejectionReason}</p>
+              )}
+              {order.scheduledFor && isActiveOrder(order.status) && (
+                <p className="order-date">Agendado para {order.scheduledFor}</p>
+              )}
+              {isActiveOrder(order.status) && <OrderTracker status={order.status} deliveryMethod={order.deliveryMethod} />}
+              <ul className="order-items">
+                {order.items.map((item, index) => (
+                  <li key={index}>
+                    {item.quantity}x {item.name}
+                    {item.options.length > 0 && <span> ({item.options.map((o) => o.optionName).join(', ')})</span>}
+                  </li>
+                ))}
+              </ul>
+              <details className="order-details">
+                <summary>Ver detalhes</summary>
+                <p>
+                  <strong>Código:</strong> {order.id}
+                </p>
                 <p>
                   <span className={`order-status ${PAYMENT_STATUS_CLASS[order.paymentStatus] ?? 'pending'}`}>
                     {getPaymentStatusLabel(order.paymentMethod, order.paymentStatus)}
                   </span>
                 </p>
-                <p>
-                  <strong>Restaurante:</strong> {order.restaurantName}
-                </p>
-                <p>
-                  <strong>Data:</strong> {order.date}
-                </p>
-                {order.scheduledFor && (
-                  <p>
-                    <strong>Agendado para:</strong> {order.scheduledFor}
-                  </p>
-                )}
                 <p>
                   <strong>Recebe:</strong> {order.receiverName || 'Não informado'}
                 </p>
@@ -184,24 +258,6 @@ export default function OrdersPage() {
                 <p>
                   <strong>Observações:</strong> {order.notes || 'Nenhuma'}
                 </p>
-                {order.status === 'Recusado' && order.rejectionReason && (
-                  <p>
-                    <strong>Motivo da recusa:</strong> {order.rejectionReason}
-                  </p>
-                )}
-                <p>
-                  <strong>Itens:</strong>
-                </p>
-                <ul>
-                  {order.items.map((item, index) => (
-                    <li key={index}>
-                      {item.quantity}x {item.name} ({formatCurrency(item.price)})
-                      {item.options.length > 0 && (
-                        <span style={{ color: 'var(--color-text-muted)' }}> — {item.options.map((o) => o.optionName).join(', ')}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
                 {order.discountAmount > 0 && (
                   <p>
                     <strong>Desconto ({order.couponCode}):</strong> -{formatCurrency(order.discountAmount)}
@@ -210,7 +266,20 @@ export default function OrdersPage() {
                 <p>
                   <strong>Total:</strong> {formatCurrency(order.total)}
                 </p>
-              </div>
+              </details>
+              {!isActiveOrder(order.status) && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  icon={<RotateCcw size={14} aria-hidden="true" />}
+                  style={{ marginTop: 'var(--space-3)' }}
+                  onClick={() => handleReorder(order.id)}
+                  loading={reorderingId === order.id}
+                >
+                  Pedir de novo
+                </Button>
+              )}
               {order.status === 'Pendente' && (
                 <Button
                   type="button"

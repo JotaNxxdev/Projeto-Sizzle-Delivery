@@ -5,7 +5,7 @@ import { getCurrentProfile } from '@/lib/auth';
 import { createPixPayment } from '@/lib/mercadopago';
 import { isValidBrazilianPhone } from '@/lib/phone';
 import { sendPushToUser } from '@/lib/push';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatDateTime } from '@/lib/format';
 import { calculateOrderPricing, type IncomingOrderItem } from '@/lib/order-validation';
 import type { DeliveryMethod, OrderOrigin, PaymentMethod } from '@/lib/types';
 
@@ -386,8 +386,8 @@ export async function GET() {
     couponCode: order.coupon_code,
     discountAmount: Number(order.discount_amount),
     total: Number(order.total),
-    date: new Date(order.created_at).toLocaleString('pt-BR'),
-    scheduledFor: order.scheduled_for ? new Date(order.scheduled_for).toLocaleString('pt-BR') : null,
+    date: formatDateTime(order.created_at),
+    scheduledFor: order.scheduled_for ? formatDateTime(order.scheduled_for) : null,
     origin: order.origin,
     items: (order.order_items ?? []).map((item) => ({
       name: item.menu_item_name,

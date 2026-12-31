@@ -1,3 +1,4 @@
+import { formatDateTime } from './format';
 import { supabase } from './supabase';
 
 export interface CourierOrderRow {
@@ -47,7 +48,7 @@ function mapCourierOrder(o: {
     paymentStatus: o.payment_status,
     changeFor: o.change_for != null ? Number(o.change_for) : null,
     total: Number(o.total),
-    createdAt: new Date(o.created_at).toLocaleString('pt-BR'),
+    createdAt: formatDateTime(o.created_at),
   };
 }
 
