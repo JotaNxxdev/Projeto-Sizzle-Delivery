@@ -214,7 +214,7 @@ export default function HomeClient({
 
         {popularItems.length > 0 && (
           <section className="popular-section">
-            <h2>Peça de novo</h2>
+            <h2>Mais pedidos</h2>
             <div className="popular-strip">
               {popularItems.map((pick) => (
                 <div className="popular-card" key={`${pick.restaurant.id}:${pick.item.id}`}>

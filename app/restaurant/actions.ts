@@ -8,7 +8,8 @@ import { getCurrentProfile, type CurrentProfile } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { isValidImageUrl } from '@/lib/image-url';
 import { sendPushToUser } from '@/lib/push';
-import type { BusinessHours } from '@/lib/types';
+import { getOrderStatusMessage } from '@/lib/order-progress';
+import type { BusinessHours, DeliveryMethod, OrderStatus } from '@/lib/types';
 import { getPromotionPlanPrice } from '@/lib/promotions';
 import { createCheckoutPreference, isMercadoPagoPlatformConfigured } from '@/lib/mercadopago';
 
@@ -32,10 +33,11 @@ function fail(path: string, message: string): never {
 async function notifyCustomerOfStatus(
   db: NonNullable<typeof supabase>,
   orderId: string,
-  body: string
+  message: string | ((deliveryMethod: DeliveryMethod) => string)
 ): Promise<void> {
-  const { data: order } = await db.from('orders').select('user_id, order_code').eq('id', orderId).single();
+  const { data: order } = await db.from('orders').select('user_id, order_code, delivery_method').eq('id', orderId).single();
   if (!order?.user_id) return;
+  const body = typeof message === 'string' ? message : message(order.delivery_method);
   await sendPushToUser(order.user_id, { title: `Pedido ${order.order_code}`, body, url: '/orders' });
 }
 
@@ -59,7 +61,9 @@ export async function updateOrderStatusAsOwner(formData: FormData) {
     newValue: { status },
   });
 
-  await notifyCustomerOfStatus(db, orderId, `Status atualizado: ${status}`);
+  await notifyCustomerOfStatus(db, orderId, (deliveryMethod) =>
+    getOrderStatusMessage(status as OrderStatus, deliveryMethod)
+  );
 
   revalidatePath('/restaurant');
   revalidatePath('/restaurant/orders');

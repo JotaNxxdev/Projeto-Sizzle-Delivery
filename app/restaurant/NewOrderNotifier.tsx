@@ -89,7 +89,7 @@ export default function NewOrderNotifier({ restaurantId }: { restaurantId: strin
         🔔 {newCount} {newCount === 1 ? 'novo pedido' : 'novos pedidos'}!
       </span>
       <div className="new-order-banner-actions">
-        <Link href="/restaurant" onClick={() => setNewCount(0)}>
+        <Link href="/restaurant/orders" onClick={() => setNewCount(0)}>
           Ver pedidos
         </Link>
         <button type="button" onClick={() => setNewCount(0)} aria-label="Dispensar aviso">

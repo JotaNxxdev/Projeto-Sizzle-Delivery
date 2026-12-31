@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import type { UserRole } from './auth';
-import { formatCurrency } from './format';
+import { formatCurrency, formatDateTime } from './format';
 
 export interface RestaurantWithOwner {
   id: string;
@@ -153,7 +153,7 @@ export async function listAllOrders(): Promise<AdminOrderRow[]> {
     paymentMethod: o.payment_method,
     paymentStatus: o.payment_status,
     total: Number(o.total),
-    createdAt: new Date(o.created_at).toLocaleString('pt-BR'),
+    createdAt: formatDateTime(o.created_at),
   }));
 }
 
@@ -296,7 +296,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityItem[]> {
       kind: 'order',
       title: `Novo pedido #${o.order_code}`,
       subtitle: `${o.restaurant_name} — ${formatCurrency(Number(o.total))}`,
-      at: new Date(o.created_at).toLocaleString('pt-BR'),
+      at: formatDateTime(o.created_at),
       atIso: o.created_at,
     });
   }
@@ -306,7 +306,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityItem[]> {
       kind: 'restaurant',
       title: 'Novo restaurante cadastrado',
       subtitle: r.name,
-      at: new Date(r.created_at).toLocaleString('pt-BR'),
+      at: formatDateTime(r.created_at),
       atIso: r.created_at,
     });
   }
@@ -316,7 +316,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityItem[]> {
       kind: 'user',
       title: 'Novo usuário registrado',
       subtitle: p.full_name || p.email,
-      at: new Date(p.created_at).toLocaleString('pt-BR'),
+      at: formatDateTime(p.created_at),
       atIso: p.created_at,
     });
   }
@@ -379,6 +379,6 @@ export async function listAuditLogs(): Promise<AuditLogRow[]> {
     entityId: log.entity_id,
     oldValue: log.old_value,
     newValue: log.new_value,
-    createdAt: new Date(log.created_at).toLocaleString('pt-BR'),
+    createdAt: formatDateTime(log.created_at),
   }));
 }

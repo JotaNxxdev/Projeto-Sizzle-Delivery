@@ -1406,6 +1406,126 @@ h2 {
     margin-bottom: var(--space-1);
 }
 
+.order-details summary {
+    padding: var(--space-2) 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-brand-600);
+    cursor: pointer;
+}
+
+.order-date {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.order-message {
+    margin: 0;
+    font-weight: var(--font-semibold);
+}
+
+.order-message.active {
+    color: var(--color-brand-600);
+}
+
+.order-items {
+    list-style: none;
+    margin: var(--space-3) 0 var(--space-1);
+    padding: 0;
+    font-size: var(--text-sm);
+}
+
+.order-items li {
+    margin-bottom: var(--space-1);
+}
+
+.order-items span {
+    color: var(--color-text-muted);
+}
+
+.order-tracker {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    list-style: none;
+    margin: var(--space-4) 0;
+    padding: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.order-tracker-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    text-align: center;
+}
+
+/* Linha que liga cada etapa à anterior, por trás das bolinhas. */
+.order-tracker-step + .order-tracker-step::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    right: 50%;
+    width: 100%;
+    height: 2px;
+    background-color: var(--color-border);
+}
+
+.order-tracker-step.done + .order-tracker-step::before {
+    background-color: var(--color-brand-500);
+}
+
+.order-tracker-dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface);
+    color: var(--color-gray-0);
+}
+
+.order-tracker-step.done .order-tracker-dot {
+    border-color: var(--color-brand-500);
+    background-color: var(--color-brand-500);
+}
+
+.order-tracker-step.current .order-tracker-dot {
+    border: 7px solid var(--color-brand-500);
+}
+
+.order-tracker-step.current {
+    font-weight: var(--font-semibold);
+    color: var(--color-text);
+}
+
+.push-prompt {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-brand-50);
+    font-size: var(--text-sm);
+    text-align: left;
+}
+
+.push-prompt svg {
+    flex-shrink: 0;
+    color: var(--color-brand-600);
+}
+
+.push-prompt span {
+    flex: 1;
+}
+
 /* Estilos para a tela de Perfil */
 .profile-content {
     display: flex;

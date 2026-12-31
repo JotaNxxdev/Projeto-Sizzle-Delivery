@@ -153,7 +153,7 @@ interface OrderItemWithOrder {
   orders: { restaurant_id: string | null; status: string } | null;
 }
 
-// Faixa "Peça de novo" da home — item real mais pedido (soma de
+// Faixa "Mais pedidos" da home — item real mais pedido (soma de
 // quantidade em pedidos não cancelados/recusados), não um número
 // inventado. Casa com o cardápio ATUAL de cada restaurante (já carregado
 // em `restaurants`, sem busca extra) pra garantir que o botão de

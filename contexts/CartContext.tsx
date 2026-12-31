@@ -10,6 +10,8 @@ interface CartContextValue {
   cart: CartItem[];
   addItem: (item: Omit<CartItem, 'quantity'>) => { blocked: boolean };
   updateQuantity: (cartItemId: string, delta: number) => void;
+  // Troca o carrinho inteiro de uma vez (ex.: "Pedir de novo").
+  replaceCart: (items: CartItem[]) => void;
   clearCart: () => void;
   subtotal: number;
 }
@@ -82,6 +84,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  function replaceCart(items: CartItem[]) {
+    setCart(items);
+  }
+
   function clearCart() {
     setCart([]);
   }
@@ -92,7 +98,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <CartContext.Provider value={{ cart, addItem, updateQuantity, clearCart, subtotal }}>
+    <CartContext.Provider value={{ cart, addItem, updateQuantity, replaceCart, clearCart, subtotal }}>
       {children}
       {pendingItem && (
         <div className="modal-overlay" onClick={cancelPendingItem}>

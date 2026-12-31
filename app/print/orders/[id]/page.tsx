@@ -43,8 +43,8 @@ export default async function OrderPrintPage({ params }: { params: Promise<{ id:
   const qrDataUrl = await QRCode.toDataURL(order.orderCode, { margin: 1, width: 240 });
 
   const createdAt = new Date(order.createdAtIso);
-  const dateLabel = createdAt.toLocaleDateString('pt-BR');
-  const timeLabel = createdAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const dateLabel = createdAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const timeLabel = createdAt.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
 
   return (
     <div className="comanda">

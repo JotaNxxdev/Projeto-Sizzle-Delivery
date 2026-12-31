@@ -17,6 +17,7 @@ import { formatPhone, isValidBrazilianPhone } from '@/lib/phone';
 import type { DeliveryMethod, PaymentMethod } from '@/lib/types';
 import type { Address } from '@/lib/addresses';
 import type { CheckoutDefaults } from '@/lib/checkout-defaults';
+import PushNotificationToggle from '@/components/PushNotificationToggle';
 import PixPayment from './PixPayment';
 
 interface PendingPayment {
@@ -334,12 +335,13 @@ export default function CheckoutClient({ defaults }: { defaults: CheckoutDefault
           <div className="checkout-form" style={{ textAlign: 'center' }}>
             <h2 style={{ color: 'var(--color-success)' }}>Pedido #{completedOrder.orderCode} enviado!</h2>
             <p style={{ color: 'var(--color-text-muted)' }}>
-              O restaurante já recebeu seu pedido e vai começar a preparar.
+              O restaurante já recebeu seu pedido. Avisamos aqui quando ele aceitar.
               <br />
               Total: {formatCurrency(completedOrder.total)}
             </p>
+            <PushNotificationToggle variant="prompt" />
             <Button variant="primary" fullWidth onClick={() => router.push('/orders')}>
-              Ver meus pedidos
+              Acompanhar pedido
             </Button>
             <Button variant="secondary" fullWidth style={{ marginTop: 'var(--space-3)' }} onClick={() => router.push('/')}>
               Voltar para o início

@@ -1,3 +1,4 @@
+import { formatDateTime } from './format';
 import { supabase } from './supabase';
 import { isWithinBusinessHours } from './business-hours';
 import { getRestaurantRatingAverages } from './reviews';
@@ -103,9 +104,9 @@ function mapOrderRow(
     subtotal: Number(o.subtotal),
     deliveryFee: Number(o.delivery_fee),
     total: Number(o.total),
-    createdAt: new Date(o.created_at).toLocaleString('pt-BR'),
+    createdAt: formatDateTime(o.created_at),
     createdAtIso: o.created_at,
-    scheduledFor: o.scheduled_for ? new Date(o.scheduled_for).toLocaleString('pt-BR') : null,
+    scheduledFor: o.scheduled_for ? formatDateTime(o.scheduled_for) : null,
     courierId: o.courier_id,
     courierName: null, // preenchido depois por attachCourierNames
     origin: o.origin,
@@ -642,8 +643,8 @@ export async function getPausedWhatsappSessions(restaurantId: string): Promise<P
     id: row.id,
     phone: row.phone,
     step: row.step,
-    pausedAt: row.paused_at ? new Date(row.paused_at).toLocaleString('pt-BR') : null,
-    lastInteractionAt: new Date(row.last_interaction_at).toLocaleString('pt-BR'),
+    pausedAt: row.paused_at ? formatDateTime(row.paused_at) : null,
+    lastInteractionAt: formatDateTime(row.last_interaction_at),
   }));
 }
 
