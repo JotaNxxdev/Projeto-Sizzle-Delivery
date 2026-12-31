@@ -6,6 +6,7 @@ import { createPixPayment } from '@/lib/mercadopago';
 import { isValidBrazilianPhone } from '@/lib/phone';
 import { sendPushToUser } from '@/lib/push';
 import { formatCurrency, formatDateTime } from '@/lib/format';
+import { enforceRateLimit } from '@/lib/rate-limit';
 import { calculateOrderPricing, type IncomingOrderItem } from '@/lib/order-validation';
 import type { DeliveryMethod, OrderOrigin, PaymentMethod } from '@/lib/types';
 
@@ -74,6 +75,8 @@ export async function POST(request: NextRequest) {
     if (!profile) {
       return NextResponse.json({ error: 'Você precisa estar logado para finalizar um pedido.' }, { status: 401 });
     }
+    const limited = await enforceRateLimit('order', profile.id);
+    if (limited) return limited;
   }
 
   const body = (await request.json().catch(() => null)) as CreateOrderBody | null;
@@ -186,14 +189,23 @@ export async function POST(request: NextRequest) {
   }
 
   if (appliedCouponId) {
-    const { error: redemptionError } = await supabase.from('coupon_redemptions').insert({
-      coupon_id: appliedCouponId,
-      order_id: orderRow.id,
-      user_id: profile?.id ?? null,
-      discount_applied: discountAmount,
+    // Confere o limite de novo, desta vez junto com a gravação do uso: dois
+    // pedidos ao mesmo tempo passariam os dois pela validação lá de cima.
+    const { data: redeemed, error: redemptionError } = await supabase.rpc('redeem_coupon', {
+      p_coupon_id: appliedCouponId,
+      p_order_id: orderRow.id,
+      p_user_id: profile?.id ?? null,
+      p_discount: discountAmount,
     });
-    if (redemptionError) {
-      console.error('[Sizzle] Erro ao registrar uso do cupom:', redemptionError.message);
+    if (redemptionError || !redeemed) {
+      if (redemptionError) console.error('[Sizzle] Erro ao registrar uso do cupom:', redemptionError.message);
+      // O pedido acabou de nascer e ainda não tem itens nem foi avisado a ninguém.
+      const { error: undoError } = await supabase.from('orders').delete().eq('id', orderRow.id);
+      if (undoError) console.error('[Sizzle] Erro ao desfazer pedido sem cupom:', undoError.message);
+      return NextResponse.json(
+        { error: 'Esse cupom acabou de atingir o limite de uso. Remova o cupom e tente de novo.' },
+        { status: 409 }
+      );
     }
   }
 

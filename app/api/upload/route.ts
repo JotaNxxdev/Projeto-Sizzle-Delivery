@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getCurrentProfile } from '@/lib/auth';
+import { detectImageType } from '@/lib/image-type';
+import { enforceRateLimit } from '@/lib/rate-limit';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 // Recebe um arquivo de imagem e sobe pro Supabase Storage, devolvendo a URL
 // pública — em vez de embutir o arquivo inteiro em base64 direto no banco
@@ -18,24 +19,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Você precisa estar logado.' }, { status: 401 });
   }
 
+  const limited = await enforceRateLimit('upload', profile.id);
+  if (limited) return limited;
+
   const formData = await request.formData().catch(() => null);
   const file = formData?.get('file');
   if (!file || !(file instanceof File)) {
     return NextResponse.json({ error: 'Nenhum arquivo enviado.' }, { status: 400 });
   }
 
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json({ error: 'Formato de imagem não suportado. Use JPEG, PNG, WEBP ou GIF.' }, { status: 400 });
-  }
   if (file.size > MAX_FILE_SIZE) {
     return NextResponse.json({ error: 'Imagem muito grande. Tamanho máximo: 5MB.' }, { status: 400 });
   }
 
-  const extension = file.type.split('/')[1];
-  const path = `${profile.id}/${Date.now()}.${extension}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = detectImageType(bytes);
+  if (!type) {
+    return NextResponse.json({ error: 'Formato de imagem não suportado. Use JPEG, PNG, WEBP ou GIF.' }, { status: 400 });
+  }
 
-  const { error: uploadError } = await supabase.storage.from('images').upload(path, file, {
-    contentType: file.type,
+  const path = `${profile.id}/${Date.now()}.${type.extension}`;
+
+  const { error: uploadError } = await supabase.storage.from('images').upload(path, bytes, {
+    contentType: type.mime,
     upsert: false,
   });
 

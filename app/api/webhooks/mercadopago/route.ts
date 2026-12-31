@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getPaymentStatus, getPlatformPayment } from '@/lib/mercadopago';
+import { isValidMercadoPagoSignature } from '@/lib/mercadopago-signature';
 
 // O Mercado Pago chama esta rota quando o status de um pagamento muda.
 // Nunca confiamos no corpo da notificação em si (qualquer um pode fazer um
@@ -8,6 +9,8 @@ import { getPaymentStatus, getPlatformPayment } from '@/lib/mercadopago';
 // perguntar pro próprio Mercado Pago qual é o status real daquele pagamento,
 // usando o token do restaurante dono do pedido (cada um tem sua própria
 // conta conectada via Mercado Pago Connect).
+//
+// Com MERCADOPAGO_WEBHOOK_SECRET configurada, também exigimos a assinatura.
 //
 // Sempre respondemos 200 rapidamente (mesmo em erro interno) pra evitar que
 // o Mercado Pago fique reenviando a notificação sem parar.
@@ -23,29 +26,23 @@ export async function POST(request: NextRequest) {
         ? String(body.data.id)
         : request.nextUrl.searchParams.get('data.id') || request.nextUrl.searchParams.get('id');
 
-    if (!paymentId) {
+    // Id de pagamento é sempre numérico: qualquer outra coisa nem chega a
+    // entrar no endereço que consultamos na API do Mercado Pago.
+    if (!paymentId || !/^\d{1,30}$/.test(paymentId)) {
       return NextResponse.json({ received: true });
     }
 
-    // O Mercado Pago pode reenviar a mesma notificação mais de uma vez —
-    // o "id" do corpo é o identificador da notificação em si (diferente do
-    // id do pagamento). Se já processamos essa notificação antes, não
-    // processa de novo.
-    const notificationId = body?.id != null ? String(body.id) : null;
-    if (notificationId) {
-      const { error: dedupeError } = await supabase
-        .from('webhook_events')
-        .insert({ source: 'mercadopago', external_id: notificationId, payload: body });
-
-      if (dedupeError) {
-        if (dedupeError.code === '23505') {
-          // unique_violation: notificação já processada antes.
-          return NextResponse.json({ received: true, duplicate: true });
-        }
-        console.error('[Sizzle] Erro ao registrar evento de webhook:', dedupeError.message);
-        // segue processando mesmo assim — reprocessar é seguro aqui, só
-        // perdemos a proteção de idempotência nesse caso pontual.
-      }
+    const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+    if (
+      webhookSecret &&
+      !isValidMercadoPagoSignature({
+        signatureHeader: request.headers.get('x-signature'),
+        requestId: request.headers.get('x-request-id'),
+        dataId: request.nextUrl.searchParams.get('data.id'),
+        secret: webhookSecret,
+      })
+    ) {
+      return NextResponse.json({ error: 'Assinatura inválida.' }, { status: 401 });
     }
 
     const { data: order } = await supabase
@@ -68,6 +65,7 @@ export async function POST(request: NextRequest) {
       const status = await getPaymentStatus(paymentId, restaurantToken);
       if (status) {
         await supabase.from('orders').update({ payment_status: status }).eq('id', order.id);
+        await recordEvent(supabase, body?.id, paymentId, status);
       }
 
       return NextResponse.json({ received: true });
@@ -83,6 +81,24 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ received: true });
+}
+
+// Só um registro pra consulta, gravado DEPOIS de confirmar com o Mercado Pago
+// que o pagamento existe. Antes a notificação era gravada na chegada e as
+// repetidas eram ignoradas: quem mandasse um id inventado primeiro fazia a
+// notificação verdadeira ser descartada. Reprocessar é seguro, porque o
+// status sempre vem do Mercado Pago.
+async function recordEvent(
+  db: NonNullable<typeof supabase>,
+  notificationId: string | number | undefined,
+  paymentId: string,
+  status: string
+): Promise<void> {
+  const { error } = await db.from('webhook_events').upsert(
+    { source: 'mercadopago', external_id: String(notificationId ?? paymentId), payload: { paymentId, status } },
+    { onConflict: 'source,external_id', ignoreDuplicates: true }
+  );
+  if (error) console.error('[Sizzle] Erro ao registrar evento de webhook:', error.message);
 }
 
 async function resolvePromotionPayment(db: NonNullable<typeof supabase>, paymentId: string): Promise<void> {
