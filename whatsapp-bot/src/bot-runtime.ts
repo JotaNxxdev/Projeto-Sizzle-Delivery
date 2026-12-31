@@ -1,6 +1,9 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { db } from './db';
+import { config } from './config';
 import { createMessageHandler } from './engine';
+import { createNoticeOnlyHandler } from './notice-only';
 import { BaileysAdapter } from './messaging/baileys-adapter';
 import { startSweep, watchOrderStatus } from './status-watcher';
 
@@ -19,6 +22,12 @@ const runningAdapters = new Map<string, BaileysAdapter>();
 // Último QR/estado de cada pareamento em andamento, consultado pelo
 // pairing-server.ts enquanto o dono ainda não escaneou.
 export const pairingState = new Map<string, PairingState>();
+
+// Já foi pareado NESTE computador? Subir sem sessão salva só ficaria gerando
+// QR Code que ninguém está vendo.
+export function hasSavedSession(restaurantId: string): boolean {
+  return fs.existsSync(path.join(SESSIONS_ROOT, restaurantId, 'creds.json'));
+}
 
 export function isRunning(restaurantId: string): boolean {
   return runningAdapters.has(restaurantId);
@@ -55,7 +64,12 @@ export async function startRestaurant(restaurantId: string, name: string): Promi
     },
   });
 
-  adapter.onMessage(createMessageHandler(restaurantId, adapter));
+  // Sem nenhum dos dois, as mensagens recebidas são simplesmente ignoradas.
+  if (config.ordersEnabled) {
+    adapter.onMessage(createMessageHandler(restaurantId, adapter));
+  } else if (config.autoReplyEnabled) {
+    adapter.onMessage(createNoticeOnlyHandler(restaurantId, adapter));
+  }
 
   try {
     await adapter.start();

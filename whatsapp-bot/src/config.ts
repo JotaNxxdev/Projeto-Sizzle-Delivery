@@ -15,11 +15,19 @@ function intEnv(name: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+// Pedido pelo WhatsApp vem desligado: o robô só manda avisos de status.
+const ordersEnabled = process.env.WHATSAPP_ORDERS_ENABLED === 'true';
+
 export const config = {
   supabaseUrl: requireEnv('SUPABASE_URL'),
   supabaseServiceRoleKey: requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
   apiBaseUrl: requireEnv('SIZZLE_API_BASE_URL').replace(/\/$/, ''),
-  botApiToken: requireEnv('WHATSAPP_BOT_API_TOKEN'),
+  ordersEnabled,
+  // Desligado, o robô nunca responde a quem escreve: seguro até num número
+  // pessoal, onde a resposta iria pra amigos e família.
+  autoReplyEnabled: process.env.WHATSAPP_AUTO_REPLY_ENABLED === 'true',
+  // Só é preciso pra criar pedido e pro pareamento pelo painel do site.
+  botApiToken: ordersEnabled ? requireEnv('WHATSAPP_BOT_API_TOKEN') : process.env.WHATSAPP_BOT_API_TOKEN || null,
   sessionExpiryMinutes: intEnv('SESSION_EXPIRY_MINUTES', 30),
   rateLimitMaxMessages: intEnv('RATE_LIMIT_MAX_MESSAGES', 20),
   rateLimitWindowSeconds: intEnv('RATE_LIMIT_WINDOW_SECONDS', 60),

@@ -23,7 +23,7 @@ async function callBotApi(path: string, body: unknown): Promise<{ ok: boolean; s
   try {
     const response = await fetch(`${config.apiBaseUrl}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-sizzle-bot-token': config.botApiToken },
+      headers: { 'Content-Type': 'application/json', 'x-sizzle-bot-token': config.botApiToken ?? '' },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
