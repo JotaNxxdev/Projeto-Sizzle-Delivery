@@ -26,11 +26,19 @@ function wantsUpdates(order: OrderStatusRow): boolean {
 // O tempo real e a varredura podem pegar o mesmo pedido ao mesmo tempo.
 const inProgress = new Set<string>();
 
+// Envio recusado várias vezes não vai passar na próxima: insistir a cada
+// minuto, por dois dias, só chamaria a atenção do WhatsApp pro número.
+const MAX_ATTEMPTS = 5;
+const failedAttempts = new Map<string, number>();
+
 // Envia (ou só marca, se for o status inicial) e grava
 // whatsapp_notified_status = status atual — é essa coluna que garante "sem
 // perda nem duplicidade": só reenvia se status atual != último já avisado.
 export async function notifyAndMark(adapter: MessagingAdapter, order: OrderStatusRow): Promise<void> {
   if (!wantsUpdates(order) || order.status === order.whatsapp_notified_status || inProgress.has(order.id)) return;
+  const attemptKey = `${order.id}:${order.status}`;
+  const attempts = failedAttempts.get(attemptKey) ?? 0;
+  if (attempts >= MAX_ATTEMPTS) return;
 
   inProgress.add(order.id);
   try {
@@ -52,7 +60,10 @@ export async function notifyAndMark(adapter: MessagingAdapter, order: OrderStatu
     }
   } catch (err) {
     // Não marca como notificado — a próxima varredura tenta de novo.
-    console.error(`[Bot] Erro ao notificar status do pedido ${order.order_code}:`, err);
+    failedAttempts.set(attemptKey, attempts + 1);
+    const reason = err instanceof Error ? err.message : String(err);
+    const next = attempts + 1 < MAX_ATTEMPTS ? 'Vou tentar de novo.' : 'Desisti deste aviso.';
+    console.error(`[Bot] O aviso do pedido ${order.order_code} não saiu (${reason}). ${next}`);
   } finally {
     inProgress.delete(order.id);
   }

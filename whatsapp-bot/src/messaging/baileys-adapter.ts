@@ -22,9 +22,25 @@ function extractText(message: NonNullable<import('baileys').WAMessage['message']
   return message.conversation ?? message.extendedTextMessage?.text ?? null;
 }
 
+// A biblioteca escreve muito log interno, que esconderia o QR Code e os
+// avisos do próprio robô.
+const silentLogger = {
+  level: 'silent',
+  child: () => silentLogger,
+  trace: () => {},
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+const FIRST_RETRY_MS = 3 * 1000;
+const MAX_RETRY_MS = 5 * 60 * 1000;
+
 export class BaileysAdapter implements MessagingAdapter {
   private socket: WASocket | null = null;
   private connected = false;
+  private failedAttempts = 0;
   private handler: ((message: IncomingMessage) => Promise<void>) | null = null;
 
   constructor(private readonly options: BaileysAdapterOptions) {}
@@ -42,6 +58,7 @@ export class BaileysAdapter implements MessagingAdapter {
       auth: state,
       version,
       printQRInTerminal: false,
+      logger: silentLogger,
       // Senão o celular entende que a pessoa está no computador e para de
       // tocar as notificações dela.
       markOnlineOnConnect: false,
@@ -62,6 +79,7 @@ export class BaileysAdapter implements MessagingAdapter {
       if (update.connection === 'open') {
         console.log(`[Bot ${this.options.restaurantId}] Conectado ao WhatsApp.`);
         this.connected = true;
+        this.failedAttempts = 0;
         this.options.onOpen?.();
       }
 
@@ -78,8 +96,18 @@ export class BaileysAdapter implements MessagingAdapter {
           return;
         }
 
-        console.warn(`[Bot ${this.options.restaurantId}] Conexão caiu, reconectando...`);
-        this.start().catch((err) => console.error(`[Bot ${this.options.restaurantId}] Erro ao reconectar:`, err));
+        // O próprio WhatsApp pede uma reconexão imediata logo após o QR Code.
+        if (statusCode === DisconnectReason.restartRequired) {
+          this.reconnect(0);
+          return;
+        }
+
+        // Espera cada vez mais: insistir várias vezes por segundo, com a
+        // internet fora, é o tipo de coisa que faz o WhatsApp bloquear.
+        const delay = Math.min(FIRST_RETRY_MS * 2 ** this.failedAttempts, MAX_RETRY_MS);
+        this.failedAttempts += 1;
+        console.warn(`[Bot ${this.options.restaurantId}] Conexão caiu, tentando de novo em ${Math.round(delay / 1000)}s.`);
+        this.reconnect(delay);
       }
     });
 
@@ -101,7 +129,9 @@ export class BaileysAdapter implements MessagingAdapter {
 
         const incoming: IncomingMessage = {
           waJid: jid,
-          phone: normalizeWhatsappPhone(jid),
+          // Conta nova pode vir com um endereço interno (@lid) no lugar do
+          // telefone; aí o telefone de verdade está no campo alternativo.
+          phone: normalizeWhatsappPhone(jid.endsWith('@lid') ? (msg.key.remoteJidAlt ?? jid) : jid),
           text,
           messageId,
         };
@@ -113,6 +143,16 @@ export class BaileysAdapter implements MessagingAdapter {
         }
       }
     });
+  }
+
+  private reconnect(delayMs: number): void {
+    setTimeout(() => {
+      this.start().catch((err) => {
+        console.error(`[Bot ${this.options.restaurantId}] Erro ao reconectar:`, err);
+        this.failedAttempts += 1;
+        this.reconnect(Math.min(FIRST_RETRY_MS * 2 ** this.failedAttempts, MAX_RETRY_MS));
+      });
+    }, delayMs);
   }
 
   isConnected(): boolean {
