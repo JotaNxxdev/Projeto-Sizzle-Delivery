@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Clock, Printer, ClipboardList } from 'lucide-react';
+import { Clock, MessageCircle, Printer, ClipboardList } from 'lucide-react';
 import { getCurrentProfile } from '@/lib/auth';
 import { getOrdersForRestaurant, getCouriersForRestaurant } from '@/lib/restaurant-data';
 import { updateOrderStatusAsOwner, assignCourierToOrder, acceptOrder, rejectOrder } from '../actions';
@@ -12,6 +12,7 @@ import {
   type PaymentMethod,
   type PaymentStatus,
 } from '@/lib/types';
+import { statusWhatsappUrl } from '@/lib/delivery-helpers';
 import { formatCurrency } from '@/lib/format';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -193,6 +194,11 @@ export default async function RestaurantOrdersPage({
               <a href={`/print/orders/${order.id}`} target="_blank" rel="noopener noreferrer" className="ui-button ui-button-secondary ui-button-sm">
                 <Printer size={14} aria-hidden="true" /> Imprimir comanda
               </a>
+              {order.status !== 'Pendente' && (
+                <a href={statusWhatsappUrl(order)} target="_blank" rel="noopener noreferrer" className="ui-button ui-button-secondary ui-button-sm">
+                  <MessageCircle size={14} aria-hidden="true" /> Avisar no WhatsApp
+                </a>
+              )}
             </form>
             {couriers.length > 0 && (
               <form action={assignCourierToOrder} className="admin-inline-form" style={{ marginTop: 'var(--space-3)' }}>

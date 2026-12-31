@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Banknote, CalendarClock, ChevronDown, CreditCard, MapPin, MessageSquare, QrCode, Store, Tag, User, Wallet } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
@@ -111,6 +111,8 @@ export default function CheckoutClient({ defaults }: { defaults: CheckoutDefault
   const [choosingAddress, setChoosingAddress] = useState(false);
   const [newAddress, setNewAddress] = useState<AddressValue>(EMPTY_ADDRESS);
   const [saveAddress, setSaveAddress] = useState(true);
+  const [whatsappAvailable, setWhatsappAvailable] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [notes, setNotes] = useState('');
   const [chosenPayment, setChosenPayment] = useState<PaymentMethod | null>(null);
   const [changeFor, setChangeFor] = useState('');
@@ -121,6 +123,22 @@ export default function CheckoutClient({ defaults }: { defaults: CheckoutDefault
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
+
+  // Só oferece o aviso se o robô de WhatsApp dessa loja está ligado agora.
+  const restaurantId = cart[0]?.restaurantId;
+  useEffect(() => {
+    if (!restaurantId) return;
+    let cancelled = false;
+    fetch(`/api/restaurants/${encodeURIComponent(restaurantId)}/whatsapp`)
+      .then((response) => response.json())
+      .then((body) => {
+        if (!cancelled) setWhatsappAvailable(body?.available === true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
 
   const paymentOptions: { value: PaymentMethod; label: string; icon: ReactNode }[] = [
     ...(onlinePaymentEnabled
@@ -254,6 +272,7 @@ export default function CheckoutClient({ defaults }: { defaults: CheckoutDefault
           receiverName,
           deliveryMethod,
           ...address,
+          whatsappOptIn: whatsappAvailable && whatsappOptIn,
           paymentMethod,
           changeFor: paymentMethod === 'cash' && changeFor.trim() ? Number(changeFor) : null,
           couponCode: appliedCoupon?.code || undefined,
@@ -485,6 +504,14 @@ export default function CheckoutClient({ defaults }: { defaults: CheckoutDefault
               <br />
               {contact}
             </p>
+          )}
+          {whatsappAvailable && (
+            <Checkbox
+              checked={whatsappOptIn}
+              onChange={(event) => setWhatsappOptIn(event.target.checked)}
+              label="Receber avisos do pedido neste WhatsApp"
+              className="checkout-save-address"
+            />
           )}
         </CheckoutSection>
 

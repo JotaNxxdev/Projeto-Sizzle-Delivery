@@ -2,7 +2,7 @@ import path from 'node:path';
 import { db } from './db';
 import { createMessageHandler } from './engine';
 import { BaileysAdapter } from './messaging/baileys-adapter';
-import { catchUpPendingStatusNotifications, watchOrderStatus } from './status-watcher';
+import { startSweep, watchOrderStatus } from './status-watcher';
 
 export const SESSIONS_ROOT = path.join(__dirname, '..', 'sessions');
 
@@ -66,7 +66,7 @@ export async function startRestaurant(restaurantId: string, name: string): Promi
 
   runningAdapters.set(restaurantId, adapter);
   watchOrderStatus(restaurantId, adapter);
-  await catchUpPendingStatusNotifications(restaurantId, adapter);
+  startSweep(restaurantId, adapter);
 
   return adapter;
 }

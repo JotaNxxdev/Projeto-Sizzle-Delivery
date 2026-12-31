@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCollectInfo, googleMapsUrl, toInternationalPhone } from './delivery-helpers';
+import { getCollectInfo, googleMapsUrl, statusWhatsappUrl, toInternationalPhone } from './delivery-helpers';
 
 const text = (value: string | null) => (value ?? '').replace(/\u00a0/g, ' ');
 
@@ -37,5 +37,22 @@ describe('getCollectInfo', () => {
     expect(getCollectInfo({ ...base, paymentMethod: 'pix', paymentStatus: 'approved' }).tone).toBe('paid');
     expect(getCollectInfo({ ...base, paymentMethod: 'pix' }).tone).toBe('check');
     expect(getCollectInfo({ ...base, paymentMethod: 'pix_manual' }).tone).toBe('check');
+  });
+});
+
+describe('statusWhatsappUrl', () => {
+  it('escreve o aviso com o motivo da recusa', () => {
+    const url = new URL(
+      statusWhatsappUrl({
+        orderCode: 'PED-1',
+        contact: '(11) 91234-5678',
+        receiverName: 'Ana',
+        status: 'Recusado',
+        deliveryMethod: 'delivery',
+        rejectionReason: 'Sem gás & sem pão',
+      })
+    );
+    expect(url.pathname).toBe('/5511912345678');
+    expect(url.searchParams.get('text')).toBe('Olá, Ana! Não conseguimos aceitar seu pedido. Motivo: Sem gás & sem pão. Pedido PED-1.');
   });
 });
