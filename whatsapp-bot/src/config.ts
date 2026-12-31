@@ -23,6 +23,9 @@ export const config = {
   supabaseServiceRoleKey: requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
   apiBaseUrl: requireEnv('SIZZLE_API_BASE_URL').replace(/\/$/, ''),
   ordersEnabled,
+  // Desligado, o robô nunca responde a quem escreve: seguro até num número
+  // pessoal, onde a resposta iria pra amigos e família.
+  autoReplyEnabled: process.env.WHATSAPP_AUTO_REPLY_ENABLED === 'true',
   // Só é preciso pra criar pedido e pro pareamento pelo painel do site.
   botApiToken: ordersEnabled ? requireEnv('WHATSAPP_BOT_API_TOKEN') : process.env.WHATSAPP_BOT_API_TOKEN || null,
   sessionExpiryMinutes: intEnv('SESSION_EXPIRY_MINUTES', 30),

@@ -38,7 +38,14 @@ export class BaileysAdapter implements MessagingAdapter {
     const { state, saveCreds } = await useMultiFileAuthState(authFolder);
     const { version } = await fetchLatestBaileysVersion();
 
-    const socket = makeWASocket({ auth: state, version, printQRInTerminal: false });
+    const socket = makeWASocket({
+      auth: state,
+      version,
+      printQRInTerminal: false,
+      // Senão o celular entende que a pessoa está no computador e para de
+      // tocar as notificações dela.
+      markOnlineOnConnect: false,
+    });
     this.socket = socket;
 
     socket.ev.on('creds.update', saveCreds);

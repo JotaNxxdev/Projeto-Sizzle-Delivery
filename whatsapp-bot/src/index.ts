@@ -1,5 +1,5 @@
 import { getEnabledRestaurants } from './restaurants';
-import { startRestaurant } from './bot-runtime';
+import { hasSavedSession, startRestaurant } from './bot-runtime';
 import { startPairingServer } from './pairing-server';
 import { autoExpireStalePauses } from './sessions';
 
@@ -13,6 +13,10 @@ async function main(): Promise<void> {
   }
 
   for (const restaurant of restaurants) {
+    if (!hasSavedSession(restaurant.id)) {
+      console.warn(`[Bot] "${restaurant.name}" ainda não foi conectada neste computador, pulando.`);
+      continue;
+    }
     await startRestaurant(restaurant.id, restaurant.name).catch((err) => {
       console.error(`[Bot] Falha ao subir "${restaurant.name}" (${restaurant.id}):`, err);
     });
