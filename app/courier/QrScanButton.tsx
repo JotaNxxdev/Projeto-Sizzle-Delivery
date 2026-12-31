@@ -3,42 +3,30 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QrCode } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { createQrReader } from '@/lib/qr-reader';
 
-// BarcodeDetector ainda não tem tipos oficiais na lib DOM do TypeScript.
-interface BarcodeDetectorResult {
-  rawValue: string;
-}
-interface BarcodeDetectorLike {
-  detect(source: CanvasImageSource): Promise<BarcodeDetectorResult[]>;
-}
-declare global {
-  interface Window {
-    BarcodeDetector?: new (options: { formats: string[] }) => BarcodeDetectorLike;
-  }
-}
+const SCAN_INTERVAL_MS = 150;
+// Todo código de pedido começa assim. Outro QR que passe na frente da câmera
+// (Wi-Fi, cardápio de mesa) é ignorado e a leitura continua.
+const ORDER_CODE_PATTERN = /^PED-[A-Z0-9]+$/i;
 
 function subscribeNoop() {
   return () => {};
 }
-function getBarcodeDetectorSupport() {
-  return typeof window !== 'undefined' && 'BarcodeDetector' in window;
+function hasCamera() {
+  return Boolean(navigator.mediaDevices?.getUserMedia);
 }
 function getServerSupport() {
   return false;
 }
 
-// Escaneamento via API nativa do navegador (Chrome/Android) — sem lib externa.
-// Em navegadores sem suporte (ex.: Safari/iOS) o botão simplesmente não aparece;
-// o código continua podendo ser digitado manualmente a qualquer momento.
 export default function QrScanButton({ onScan }: { onScan: (code: string) => void }) {
   // useSyncExternalStore evita o mismatch de hidratação: no servidor sempre
   // retorna false, e só assume o valor real depois de montar no navegador.
-  const supported = useSyncExternalStore(subscribeNoop, getBarcodeDetectorSupport, getServerSupport);
+  const supported = useSyncExternalStore(subscribeNoop, hasCamera, getServerSupport);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
   const onScanRef = useRef(onScan);
 
   useEffect(() => {
@@ -46,50 +34,42 @@ export default function QrScanButton({ onScan }: { onScan: (code: string) => voi
   }, [onScan]);
 
   useEffect(() => {
-    if (!scanning || !window.BarcodeDetector) return;
+    if (!scanning) return;
 
     let cancelled = false;
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-
-    function stop() {
-      cancelled = true;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-      setScanning(false);
-    }
-
-    async function tick() {
-      if (cancelled || !videoRef.current) return;
-      try {
-        const results = await detector.detect(videoRef.current);
-        if (results.length > 0) {
-          onScanRef.current(results[0].rawValue);
-          stop();
-          return;
-        }
-      } catch {
-        // erro pontual de detecção de um frame — tenta de novo no próximo
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    }
+    let stream: MediaStream | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function start() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
+        // A câmera vem primeiro: o iPhone só libera logo depois do toque.
+        const camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        stream = camera;
+        const readQr = await createQrReader();
+        const video = videoRef.current;
+        if (cancelled || !video) {
+          camera.getTracks().forEach((track) => track.stop());
           return;
         }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-        tick();
+        video.srcObject = camera;
+        await video.play();
+
+        const scan = async () => {
+          // Erro pontual em um quadro: tenta de novo no próximo.
+          const value = (await readQr(video).catch(() => null))?.trim();
+          if (cancelled) return;
+          if (value && ORDER_CODE_PATTERN.test(value)) {
+            setScanning(false);
+            onScanRef.current(value);
+            return;
+          }
+          timer = setTimeout(scan, SCAN_INTERVAL_MS);
+        };
+        scan();
       } catch (err) {
-        console.error('[Sizzle] Erro ao acessar câmera:', err);
-        setScanError('Não foi possível acessar a câmera. Verifique a permissão ou digite o código manualmente.');
+        if (cancelled) return;
+        console.error('[Sizzle] Erro ao abrir leitor de QR code:', err);
+        setScanError('Não foi possível abrir a câmera. Libere a permissão no navegador ou digite o código.');
         setScanning(false);
       }
     }
@@ -98,9 +78,8 @@ export default function QrScanButton({ onScan }: { onScan: (code: string) => voi
 
     return () => {
       cancelled = true;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+      clearTimeout(timer);
+      stream?.getTracks().forEach((track) => track.stop());
     };
   }, [scanning]);
 
@@ -112,7 +91,9 @@ export default function QrScanButton({ onScan }: { onScan: (code: string) => voi
         <Button
           type="button"
           variant="secondary"
-          icon={<QrCode size={16} aria-hidden="true" />}
+          fullWidth
+          size="lg"
+          icon={<QrCode size={18} aria-hidden="true" />}
           onClick={() => {
             setScanError(null);
             setScanning(true);
@@ -123,12 +104,13 @@ export default function QrScanButton({ onScan }: { onScan: (code: string) => voi
       ) : (
         <div>
           <video ref={videoRef} className="qr-scanner-video" muted playsInline />
-          <Button type="button" variant="secondary" style={{ marginTop: 'var(--space-3)' }} onClick={() => setScanning(false)}>
+          <p className="hint-text">Aponte para o QR code da comanda.</p>
+          <Button type="button" variant="secondary" fullWidth onClick={() => setScanning(false)}>
             Cancelar
           </Button>
         </div>
       )}
-      {scanError && <p className="hint-text">{scanError}</p>}
+      {scanError && <p className="ui-field-error">{scanError}</p>}
     </div>
   );
 }
