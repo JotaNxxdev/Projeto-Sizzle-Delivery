@@ -10,10 +10,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Rotas que não existem mas seriam a expectativa natural de quem
-      // navega direto pela URL — a lista de pedidos do dono mora na raiz
-      // do painel, e o dashboard do admin idem.
-      { source: '/restaurant/orders', destination: '/restaurant', permanent: false },
+      // Rota que não existe mas seria a expectativa natural de quem navega
+      // direto pela URL: o dashboard do admin mora na raiz do painel.
       { source: '/admin/dashboard', destination: '/admin', permanent: false },
     ];
   },

@@ -9,7 +9,7 @@ import GoogleSignInButton from '@/components/GoogleSignInButton';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
-export default function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
+export default function SignupForm({ googleClientId }: { googleClientId: string | null }) {
   const router = useRouter();
   const next = safeNextPath(useSearchParams().get('next'));
 
@@ -77,7 +77,7 @@ export default function SignupForm({ googleEnabled }: { googleEnabled: boolean }
         <div className="auth-card">
           <h1 className="auth-title">Criar conta</h1>
           <p className="auth-subtitle">Peça nos melhores restaurantes perto de você</p>
-          {googleEnabled && <GoogleSignInButton next={next} onError={setError} />}
+          {googleClientId && <GoogleSignInButton clientId={googleClientId} next={next} onError={setError} />}
           <form onSubmit={handleSubmit}>
             <Input label="Nome" id="name" type="text" required value={name} onChange={(event) => setName(event.target.value)} />
             <Input label="E-mail" id="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />

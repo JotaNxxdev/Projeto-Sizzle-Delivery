@@ -1,14 +1,14 @@
 import { Suspense } from 'react';
-import { isGoogleLoginEnabled } from '@/lib/auth-providers';
+import { getGoogleClientId } from '@/lib/auth-providers';
 import LoginForm from './LoginForm';
 
 export const revalidate = 60;
 
 export default async function LoginPage() {
-  const googleEnabled = await isGoogleLoginEnabled();
+  const googleClientId = await getGoogleClientId();
   return (
     <Suspense>
-      <LoginForm googleEnabled={googleEnabled} />
+      <LoginForm googleClientId={googleClientId} />
     </Suspense>
   );
 }

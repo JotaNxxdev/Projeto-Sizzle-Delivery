@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import Script from 'next/script';
+import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import { createAuthBrowserClient } from '@/lib/supabase-auth-browser';
 
@@ -15,11 +17,96 @@ function GoogleLogo() {
   );
 }
 
-export default function GoogleSignInButton({ next, onError }: { next: string; onError: (message: string) => void }) {
-  const [redirecting, setRedirecting] = useState(false);
+interface GoogleIdentity {
+  initialize: (config: {
+    client_id: string;
+    nonce: string;
+    ux_mode: 'popup';
+    callback: (response: { credential: string }) => void;
+  }) => void;
+  renderButton: (parent: HTMLElement, options: Record<string, string | number>) => void;
+}
 
-  async function handleClick() {
-    setRedirecting(true);
+function getGoogleIdentity(): GoogleIdentity | undefined {
+  return (window as unknown as { google?: { accounts?: { id?: GoogleIdentity } } }).google?.accounts?.id;
+}
+
+// O nonce amarra a resposta do Google a esta tentativa de login: o Google
+// recebe só o hash, e o Supabase confere com o valor original.
+async function createNonce(): Promise<{ raw: string; hashed: string }> {
+  const toHex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const raw = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return { raw, hashed: toHex(new Uint8Array(digest)) };
+}
+
+const MAX_GOOGLE_BUTTON_WIDTH = 400;
+
+// Usa o botão oficial do Google: o login abre numa janela em cima do Sizzle
+// e mostra o endereço do Sizzle, não o do Supabase. Se o script do Google não
+// carregar (bloqueador, rede), sobra o botão que passa pelo Supabase.
+export default function GoogleSignInButton({
+  clientId,
+  next,
+  onError,
+}: {
+  clientId: string;
+  next: string;
+  onError: (message: string) => void;
+}) {
+  const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [fallback, setFallback] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+
+  async function handleReady() {
+    try {
+      const google = getGoogleIdentity();
+      if (!google) throw new Error('Biblioteca do Google indisponível.');
+      const nonce = await createNonce();
+      // A pessoa pode ter saído da tela enquanto o nonce era criado.
+      const container = containerRef.current;
+      if (!container) return;
+
+      google.initialize({
+        client_id: clientId,
+        nonce: nonce.hashed,
+        ux_mode: 'popup',
+        callback: ({ credential }) => handleCredential(credential, nonce.raw),
+      });
+      google.renderButton(container, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        locale: 'pt-BR',
+        width: Math.min(container.clientWidth, MAX_GOOGLE_BUTTON_WIDTH),
+      });
+    } catch (err) {
+      console.error('[Sizzle] Erro ao preparar login com Google:', err);
+      setFallback(true);
+    }
+  }
+
+  async function handleCredential(credential: string, nonce: string) {
+    setSigningIn(true);
+    try {
+      const { error } = await createAuthBrowserClient().auth.signInWithIdToken({
+        provider: 'google',
+        token: credential,
+        nonce,
+      });
+      if (error) throw error;
+      router.push(next);
+      router.refresh();
+    } catch (err) {
+      console.error('[Sizzle] Erro ao entrar com Google:', err);
+      onError('Não foi possível entrar com o Google. Tente de novo ou use seu e-mail.');
+      setSigningIn(false);
+    }
+  }
+
+  async function handleFallbackClick() {
+    setSigningIn(true);
     try {
       const callbackUrl = new URL('/auth/callback', window.location.origin);
       callbackUrl.searchParams.set('next', next);
@@ -32,15 +119,27 @@ export default function GoogleSignInButton({ next, onError }: { next: string; on
     } catch (err) {
       console.error('[Sizzle] Erro ao abrir login com Google:', err);
       onError('Não foi possível abrir o login com Google. Tente de novo.');
-      setRedirecting(false);
+      setSigningIn(false);
     }
   }
 
   return (
     <>
-      <Button type="button" variant="secondary" fullWidth icon={<GoogleLogo />} loading={redirecting} onClick={handleClick}>
-        Continuar com Google
-      </Button>
+      <Script src="https://accounts.google.com/gsi/client?hl=pt-BR" onReady={() => void handleReady()} onError={() => setFallback(true)} />
+      {fallback ? (
+        <Button type="button" variant="secondary" fullWidth icon={<GoogleLogo />} loading={signingIn} onClick={handleFallbackClick}>
+          Continuar com Google
+        </Button>
+      ) : (
+        <>
+          <div ref={containerRef} className="google-button" hidden={signingIn} />
+          {signingIn && (
+            <p className="auth-message" role="status">
+              Entrando...
+            </p>
+          )}
+        </>
+      )}
       <div className="auth-divider">ou com e-mail</div>
     </>
   );

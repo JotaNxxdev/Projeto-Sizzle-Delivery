@@ -1,22 +1,25 @@
-// Pergunta ao Supabase se o login com Google está ativado no painel, pra o
-// botão só aparecer quando ele realmente funciona (e sumir sozinho se for
-// desativado), sem precisar de variável de ambiente nem de novo deploy.
-export async function isGoogleLoginEnabled(): Promise<boolean> {
+// ID público do cliente Google configurado no Supabase, ou null se o login
+// com Google estiver desativado (aí o botão nem aparece). Vem do próprio
+// redirecionamento que o Supabase monta pro Google: assim há um lugar só
+// pra configurar, sem variável de ambiente repetida que possa divergir.
+export async function getGoogleClientId(): Promise<string | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !publishableKey) return false;
+  if (!url || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
 
   try {
-    const response = await fetch(`${url}/auth/v1/settings`, {
-      headers: { apikey: publishableKey },
+    // Desativado responde 400 em vez de redirecionar. Sem cache aqui: a
+    // página que chama já é revalidada a cada 60 segundos.
+    const response = await fetch(`${url}/auth/v1/authorize?provider=google`, {
+      redirect: 'manual',
       signal: AbortSignal.timeout(5000),
-      next: { revalidate: 60 },
     });
-    if (!response.ok) return false;
-    const settings = await response.json();
-    return settings?.external?.google === true;
+    const location = response.headers.get('location');
+    if (!location) return null;
+
+    const target = new URL(location);
+    return target.hostname === 'accounts.google.com' ? target.searchParams.get('client_id') : null;
   } catch (err) {
-    console.error('[Sizzle] Erro ao consultar provedores de login:', err);
-    return false;
+    console.error('[Sizzle] Erro ao consultar login com Google:', err);
+    return null;
   }
 }
