@@ -39,3 +39,13 @@ export async function getAddressesForUser(userId: string): Promise<Address[]> {
     isDefault: a.is_default,
   }));
 }
+
+type ComparableAddress = Pick<Address, 'street' | 'streetNumber' | 'complement' | 'neighborhood' | 'city'>;
+
+export function isSameAddress(a: ComparableAddress, b: ComparableAddress): boolean {
+  const key = (address: ComparableAddress) =>
+    [address.street, address.streetNumber, address.complement ?? '', address.neighborhood, address.city]
+      .map((part) => part.trim().toLowerCase())
+      .join('|');
+  return key(a) === key(b);
+}

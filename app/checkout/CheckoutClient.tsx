@@ -1,20 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Tag } from 'lucide-react';
+import { Banknote, CalendarClock, ChevronDown, CreditCard, MapPin, MessageSquare, QrCode, Store, Tag, User, Wallet } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/contexts/ToastContext';
 import BackButton from '@/components/BackButton';
+import AddressFields, { EMPTY_ADDRESS, type AddressValue } from '@/components/AddressFields';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
-import Select from '@/components/ui/Select';
+import Checkbox from '@/components/ui/Checkbox';
 import Radio from '@/components/ui/Radio';
 import Button from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/format';
-import { isValidBrazilianPhone } from '@/lib/phone';
+import { formatPhone, isValidBrazilianPhone } from '@/lib/phone';
 import type { DeliveryMethod, PaymentMethod } from '@/lib/types';
 import type { Address } from '@/lib/addresses';
+import type { CheckoutDefaults } from '@/lib/checkout-defaults';
 import PixPayment from './PixPayment';
 
 interface PendingPayment {
@@ -37,93 +39,125 @@ function toDatetimeLocal(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export default function CheckoutClient({
-  defaultContact,
-  defaultReceiverName,
+function toAddressValue(address: Address): AddressValue {
+  return {
+    street: address.street,
+    streetNumber: address.streetNumber,
+    complement: address.complement ?? '',
+    neighborhood: address.neighborhood,
+    city: address.city,
+    referencePoint: address.referencePoint ?? '',
+  };
+}
+
+function CheckoutSection({
+  icon,
+  title,
+  onChange,
+  children,
 }: {
-  defaultContact: string;
-  defaultReceiverName: string;
+  icon: ReactNode;
+  title: string;
+  onChange?: () => void;
+  children: ReactNode;
 }) {
+  return (
+    <section className="checkout-section">
+      <div className="checkout-section-head">
+        <h2>
+          {icon}
+          {title}
+        </h2>
+        {onChange && (
+          <Button type="button" variant="ghost" size="sm" onClick={onChange} aria-label={`Trocar: ${title}`}>
+            Trocar
+          </Button>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function OptionalRow({ icon, title, value, children }: { icon: ReactNode; title: string; value?: string; children: ReactNode }) {
+  return (
+    <details className="checkout-optional">
+      <summary>
+        {icon}
+        <span>{title}</span>
+        {value && <span className="checkout-optional-value">{value}</span>}
+        <ChevronDown size={16} aria-hidden="true" className="checkout-optional-chevron" />
+      </summary>
+      <div className="checkout-optional-body">{children}</div>
+    </details>
+  );
+}
+
+export default function CheckoutClient({ defaults }: { defaults: CheckoutDefaults }) {
   const { cart, subtotal, clearCart } = useCart();
   const router = useRouter();
   const { showToast } = useToast();
 
   const onlinePaymentEnabled = cart[0]?.onlinePaymentEnabled ?? false;
 
-  const [receiverName, setReceiverName] = useState(defaultReceiverName);
-  const [contact, setContact] = useState(defaultContact);
+  const [receiverName, setReceiverName] = useState(defaults.receiverName);
+  const [contact, setContact] = useState(defaults.contact);
+  const [editingContact, setEditingContact] = useState(
+    !defaults.receiverName.trim() || !isValidBrazilianPhone(defaults.contact)
+  );
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('delivery');
-  const [street, setStreet] = useState('');
-  const [streetNumber, setStreetNumber] = useState('');
-  const [complement, setComplement] = useState('');
-  const [neighborhood, setNeighborhood] = useState('');
-  const [city, setCity] = useState('');
-  const [referencePoint, setReferencePoint] = useState('');
+  const [selectedAddressId, setSelectedAddressId] = useState(defaults.selectedAddressId ?? NEW_ADDRESS_OPTION);
+  const [choosingAddress, setChoosingAddress] = useState(false);
+  const [newAddress, setNewAddress] = useState<AddressValue>(EMPTY_ADDRESS);
+  const [saveAddress, setSaveAddress] = useState(true);
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(onlinePaymentEnabled ? 'pix' : 'cash');
+  const [chosenPayment, setChosenPayment] = useState<PaymentMethod | null>(null);
   const [changeFor, setChangeFor] = useState('');
-  const [isScheduled, setIsScheduled] = useState(false);
   const [scheduledFor, setScheduledFor] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(null);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
-  const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
-  const [selectedAddressId, setSelectedAddressId] = useState<string>(NEW_ADDRESS_OPTION);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
+  const paymentOptions: { value: PaymentMethod; label: string; icon: ReactNode }[] = [
+    ...(onlinePaymentEnabled
+      ? [{ value: 'pix' as const, label: 'Pix (pague agora pelo app)', icon: <QrCode size={18} aria-hidden="true" /> }]
+      : []),
+    {
+      value: 'cash',
+      label: deliveryMethod === 'pickup' ? 'Dinheiro na retirada' : 'Dinheiro na entrega',
+      icon: <Banknote size={18} aria-hidden="true" />,
+    },
+    {
+      value: 'card',
+      label: deliveryMethod === 'pickup' ? 'Cartão na retirada' : 'Cartão na entrega',
+      icon: <CreditCard size={18} aria-hidden="true" />,
+    },
+  ];
+  // Calculado a cada render, não guardado: o carrinho só é lido depois da
+  // montagem, então é só aí que sabemos se a loja aceita Pix online.
+  const paymentMethod: PaymentMethod =
+    chosenPayment ??
+    paymentOptions.find((option) => option.value === defaults.paymentMethod)?.value ??
+    paymentOptions[0].value;
 
-    fetch('/api/addresses')
-      .then((response) => response.json())
-      .then((body) => {
-        if (cancelled) return;
-        const addresses: Address[] = body?.addresses ?? [];
-        setSavedAddresses(addresses);
+  const selectedAddress = defaults.addresses.find((address) => address.id === selectedAddressId);
+  const address = selectedAddress ? toAddressValue(selectedAddress) : newAddress;
 
-        const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
-        if (defaultAddress) {
-          setSelectedAddressId(defaultAddress.id);
-          applyAddress(defaultAddress);
-        }
-      })
-      .catch((err) => console.error('[Sizzle] Erro ao carregar endereços salvos:', err));
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function applyAddress(address: Address) {
-    setStreet(address.street);
-    setStreetNumber(address.streetNumber);
-    setComplement(address.complement ?? '');
-    setNeighborhood(address.neighborhood);
-    setCity(address.city);
-    setReferencePoint(address.referencePoint ?? '');
-  }
+  const deliveryFee = deliveryMethod === 'pickup' ? 0 : (cart[0]?.deliveryFee ?? 0);
+  const discount = appliedCoupon?.discount ?? 0;
+  const total = subtotal - discount + deliveryFee;
 
   function handleSelectAddress(addressId: string) {
     setSelectedAddressId(addressId);
-    if (addressId === NEW_ADDRESS_OPTION) {
-      setStreet('');
-      setStreetNumber('');
-      setComplement('');
-      setNeighborhood('');
-      setCity('');
-      setReferencePoint('');
-      return;
-    }
-    const address = savedAddresses.find((a) => a.id === addressId);
-    if (address) applyAddress(address);
+    if (addressId !== NEW_ADDRESS_OPTION) setChoosingAddress(false);
   }
 
-  const deliveryFee = cart[0]?.deliveryFee ?? 0;
-  const discount = appliedCoupon?.discount ?? 0;
-  const total = subtotal - discount + deliveryFee;
+  function focusField(id: string) {
+    setTimeout(() => document.getElementById(id)?.focus(), 0);
+  }
 
   async function handleApplyCoupon() {
     if (!couponInput.trim()) return;
@@ -172,17 +206,26 @@ export default function CheckoutClient({
 
     if (!receiverName.trim() || !contact.trim()) {
       showToast('Por favor, preencha o nome e o telefone para contato.', 'error');
+      setEditingContact(true);
+      focusField(receiverName.trim() ? 'contact-number' : 'receiver-name');
       return;
     }
 
     if (!isValidBrazilianPhone(contact)) {
       showToast('Telefone inválido. Informe um número com DDD, ex: (11) 91234-5678.', 'error');
+      setEditingContact(true);
+      focusField('contact-number');
       return;
     }
 
-    if (deliveryMethod === 'delivery' && (!street.trim() || !streetNumber.trim() || !neighborhood.trim() || !city.trim())) {
-      showToast('Por favor, preencha rua, número, bairro e cidade para a entrega.', 'error');
-      return;
+    if (deliveryMethod === 'delivery') {
+      const missing = (['street', 'streetNumber', 'neighborhood', 'city'] as const).find((field) => !address[field].trim());
+      if (missing) {
+        showToast('Por favor, preencha rua, número, bairro e cidade para a entrega.', 'error');
+        // Sem os campos abertos ainda, o único na tela é o do CEP.
+        focusField(document.getElementById(missing) ? missing : 'cep');
+        return;
+      }
     }
 
     if (paymentMethod === 'cash' && changeFor.trim()) {
@@ -191,11 +234,6 @@ export default function CheckoutClient({
         showToast(`O troco precisa ser maior que o total do pedido (${formatCurrency(total)}).`, 'error');
         return;
       }
-    }
-
-    if (isScheduled && !scheduledFor) {
-      showToast('Escolha o horário pra agendar o pedido.', 'error');
-      return;
     }
 
     setSubmitting(true);
@@ -214,22 +252,31 @@ export default function CheckoutClient({
           contact,
           receiverName,
           deliveryMethod,
-          street,
-          streetNumber,
-          complement,
-          neighborhood,
-          city,
-          referencePoint,
+          ...address,
           paymentMethod,
           changeFor: paymentMethod === 'cash' && changeFor.trim() ? Number(changeFor) : null,
           couponCode: appliedCoupon?.code || undefined,
-          scheduledFor: isScheduled && scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
+          scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
         }),
       });
 
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         throw new Error(body?.error || 'Não foi possível enviar o pedido.');
+      }
+
+      if (deliveryMethod === 'delivery' && !selectedAddress && saveAddress) {
+        // Sem await de propósito: o pedido já foi aceito, e salvar o endereço
+        // é só conveniência pra próxima compra.
+        fetch('/api/addresses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(address),
+        })
+          .then((saveResponse) => {
+            if (!saveResponse.ok) console.error('[Sizzle] Endereço não foi salvo:', saveResponse.status);
+          })
+          .catch((err) => console.error('[Sizzle] Erro ao salvar endereço:', err));
       }
 
       clearCart();
@@ -310,139 +357,159 @@ export default function CheckoutClient({
         <h1>Finalizar Pedido</h1>
       </header>
       <main className="app-main-menu">
-        <div className="checkout-form">
-          <Input
-            label="Nome de quem vai receber"
-            id="receiver-name"
-            type="text"
-            placeholder="Seu nome"
-            value={receiverName}
-            onChange={(event) => setReceiverName(event.target.value)}
-          />
-          <Input
-            label="Número para contato"
-            id="contact-number"
-            type="tel"
-            placeholder="(00) 00000-0000"
-            value={contact}
-            onChange={(event) => setContact(event.target.value)}
-          />
-
-          <div className="ui-field">
-            <span className="ui-field-label">Forma de entrega</span>
-            <div className="radio-row">
-              <Radio
-                name="deliveryMethod"
-                checked={deliveryMethod === 'delivery'}
-                onChange={() => setDeliveryMethod('delivery')}
-                label="Entrega"
-              />
-              <Radio
-                name="deliveryMethod"
-                checked={deliveryMethod === 'pickup'}
-                onChange={() => setDeliveryMethod('pickup')}
-                label="Retirada no local"
-              />
-            </div>
+        <CheckoutSection
+          icon={deliveryMethod === 'pickup' ? <Store size={18} aria-hidden="true" /> : <MapPin size={18} aria-hidden="true" />}
+          title={deliveryMethod === 'pickup' ? 'Retirada' : 'Entrega'}
+          onChange={
+            deliveryMethod === 'delivery' && selectedAddress && !choosingAddress ? () => setChoosingAddress(true) : undefined
+          }
+        >
+          <div className="checkout-choices checkout-choices-inline" role="radiogroup" aria-label="Forma de entrega">
+            <Radio
+              className="checkout-choice"
+              name="deliveryMethod"
+              checked={deliveryMethod === 'delivery'}
+              onChange={() => setDeliveryMethod('delivery')}
+              label="Entregar"
+            />
+            <Radio
+              className="checkout-choice"
+              name="deliveryMethod"
+              checked={deliveryMethod === 'pickup'}
+              onChange={() => setDeliveryMethod('pickup')}
+              label="Vou retirar"
+            />
           </div>
 
-          <div className="ui-field">
-            <span className="ui-field-label">Quando entregar/retirar</span>
-            <div className="radio-row" style={{ marginBottom: isScheduled ? 'var(--space-2)' : 0 }}>
-              <Radio name="whenOrder" checked={!isScheduled} onChange={() => setIsScheduled(false)} label="Agora" />
-              <Radio name="whenOrder" checked={isScheduled} onChange={() => setIsScheduled(true)} label="Agendar" />
-            </div>
-            {isScheduled && (
-              <input
-                type="datetime-local"
-                className="ui-input"
-                value={scheduledFor}
-                onChange={(event) => setScheduledFor(event.target.value)}
-                min={toDatetimeLocal(new Date(Date.now() + 30 * 60 * 1000))}
-                max={toDatetimeLocal(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))}
-              />
-            )}
-          </div>
-
-          {deliveryMethod === 'delivery' && (
+          {deliveryMethod === 'pickup' ? (
+            <p className="checkout-summary-text">
+              Local: <strong>{cart[0]?.restaurantName ?? 'restaurante'}</strong>. Sem taxa de entrega.
+            </p>
+          ) : (
             <>
-              {savedAddresses.length > 0 && (
-                <Select
-                  label="Endereço salvo"
-                  id="saved-address"
-                  value={selectedAddressId}
-                  onChange={(event) => handleSelectAddress(event.target.value)}
-                >
-                  {savedAddresses.map((address) => (
-                    <option key={address.id} value={address.id}>
-                      {address.label} — {address.street}, {address.streetNumber}
-                    </option>
-                  ))}
-                  <option value={NEW_ADDRESS_OPTION}>Digitar outro endereço</option>
-                </Select>
+              {selectedAddress && !choosingAddress && (
+                <p className="checkout-summary-text">
+                  <strong>
+                    {address.street}, {address.streetNumber}
+                    {address.complement && ` - ${address.complement}`}
+                  </strong>
+                  <br />
+                  {address.neighborhood}, {address.city}
+                  {address.referencePoint && (
+                    <>
+                      <br />
+                      Referência: {address.referencePoint}
+                    </>
+                  )}
+                </p>
               )}
-              <Input label="Rua" id="street" type="text" value={street} onChange={(event) => setStreet(event.target.value)} />
-              <div className="form-row">
-                <Input
-                  label="Número"
-                  id="street-number"
-                  type="text"
-                  value={streetNumber}
-                  onChange={(event) => setStreetNumber(event.target.value)}
-                />
-                <Input
-                  label="Complemento"
-                  id="complement"
-                  type="text"
-                  placeholder="Apto, bloco... (opcional)"
-                  value={complement}
-                  onChange={(event) => setComplement(event.target.value)}
-                />
-              </div>
-              <Input
-                label="Bairro"
-                id="neighborhood"
-                type="text"
-                value={neighborhood}
-                onChange={(event) => setNeighborhood(event.target.value)}
-              />
-              <Input label="Cidade" id="city" type="text" value={city} onChange={(event) => setCity(event.target.value)} />
-              <Input
-                label="Ponto de referência"
-                id="reference-point"
-                type="text"
-                placeholder="Opcional"
-                value={referencePoint}
-                onChange={(event) => setReferencePoint(event.target.value)}
-              />
+              {defaults.addresses.length > 0 && (choosingAddress || !selectedAddress) && (
+                <div className="checkout-choices" role="radiogroup" aria-label="Endereço de entrega">
+                  {defaults.addresses.map((option) => (
+                    <Radio
+                      key={option.id}
+                      className="checkout-choice"
+                      name="address"
+                      checked={selectedAddressId === option.id}
+                      onChange={() => handleSelectAddress(option.id)}
+                      // Tocar no que já está marcado não dispara onChange, mas
+                      // também precisa fechar a lista.
+                      onClick={() => handleSelectAddress(option.id)}
+                      label={
+                        <>
+                          <strong>{option.label}</strong>
+                          <br />
+                          {option.street}, {option.streetNumber} - {option.neighborhood}
+                        </>
+                      }
+                    />
+                  ))}
+                  <Radio
+                    className="checkout-choice"
+                    name="address"
+                    checked={!selectedAddress}
+                    onChange={() => handleSelectAddress(NEW_ADDRESS_OPTION)}
+                    label="Outro endereço"
+                  />
+                </div>
+              )}
+              {!selectedAddress && (
+                <>
+                  <AddressFields
+                    value={newAddress}
+                    onChange={(patch) => setNewAddress((current) => ({ ...current, ...patch }))}
+                  />
+                  <Checkbox
+                    checked={saveAddress}
+                    onChange={(event) => setSaveAddress(event.target.checked)}
+                    label="Salvar para os próximos pedidos"
+                    className="checkout-save-address"
+                  />
+                </>
+              )}
             </>
           )}
+        </CheckoutSection>
 
-          <Textarea
-            label="Observações do pedido"
-            id="order-notes"
-            rows={4}
-            placeholder="Ex: Sem cebola, ponto da carne, etc."
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
+        <CheckoutSection
+          icon={<User size={18} aria-hidden="true" />}
+          title={deliveryMethod === 'pickup' ? 'Quem retira' : 'Quem recebe'}
+          onChange={editingContact ? undefined : () => setEditingContact(true)}
+        >
+          {editingContact ? (
+            <>
+              <Input
+                label="Nome"
+                id="receiver-name"
+                type="text"
+                autoComplete="name"
+                placeholder="Seu nome"
+                value={receiverName}
+                onChange={(event) => setReceiverName(event.target.value)}
+              />
+              <Input
+                label="Telefone com DDD"
+                id="contact-number"
+                type="tel"
+                autoComplete="tel-national"
+                placeholder="(00) 00000-0000"
+                value={contact}
+                onChange={(event) => setContact(formatPhone(event.target.value))}
+              />
+            </>
+          ) : (
+            <p className="checkout-summary-text">
+              <strong>{receiverName}</strong>
+              <br />
+              {contact}
+            </p>
+          )}
+        </CheckoutSection>
 
-          <Select
-            label="Forma de pagamento"
-            id="payment-method"
-            value={paymentMethod}
-            onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}
-          >
-            {onlinePaymentEnabled && <option value="pix">Pix (pague agora pelo app)</option>}
-            <option value="cash">Dinheiro na entrega</option>
-            <option value="card">Cartão na entrega</option>
-          </Select>
-
+        <CheckoutSection icon={<Wallet size={18} aria-hidden="true" />} title="Pagamento">
+          <div className="checkout-choices" role="radiogroup" aria-label="Forma de pagamento">
+            {paymentOptions.map((option) => (
+              <Radio
+                key={option.value}
+                className="checkout-choice"
+                name="paymentMethod"
+                checked={paymentMethod === option.value}
+                onChange={() => setChosenPayment(option.value)}
+                label={
+                  <span className="checkout-choice-label">
+                    {option.icon}
+                    {option.label}
+                  </span>
+                }
+              />
+            ))}
+          </div>
           {paymentMethod === 'cash' && (
             <Input
-              label="Precisa de troco para quanto? (opcional)"
+              label="Troco para quanto? (opcional)"
               id="change-for"
               type="number"
+              inputMode="decimal"
               step="0.01"
               min="0"
               placeholder="Ex: 100"
@@ -450,24 +517,26 @@ export default function CheckoutClient({
               onChange={(event) => setChangeFor(event.target.value)}
             />
           )}
+        </CheckoutSection>
 
-          <div className="ui-field">
-            <span className="ui-field-label">Cupom de desconto</span>
+        <div className="checkout-section checkout-optionals">
+          <OptionalRow
+            icon={<Tag size={18} aria-hidden="true" />}
+            title="Cupom de desconto"
+            value={appliedCoupon ? `${appliedCoupon.code} (-${formatCurrency(appliedCoupon.discount)})` : undefined}
+          >
             {appliedCoupon ? (
-              <div className="coupon-row">
-                <span className="coupon-applied">
-                  <Tag size={14} aria-hidden="true" /> {appliedCoupon.code} aplicado (-{formatCurrency(appliedCoupon.discount)})
-                </span>
-                <Button type="button" variant="secondary" size="sm" onClick={handleRemoveCoupon}>
-                  Remover
-                </Button>
-              </div>
+              <Button type="button" variant="secondary" size="sm" onClick={handleRemoveCoupon}>
+                Remover cupom
+              </Button>
             ) : (
               <div className="coupon-row">
                 <input
                   id="coupon-code"
                   type="text"
                   className="ui-input"
+                  aria-label="Código do cupom"
+                  autoCapitalize="characters"
                   placeholder="Ex: BEMVINDO10"
                   value={couponInput}
                   onChange={(event) => setCouponInput(event.target.value)}
@@ -477,8 +546,64 @@ export default function CheckoutClient({
                 </Button>
               </div>
             )}
-          </div>
+          </OptionalRow>
+          <OptionalRow
+            icon={<MessageSquare size={18} aria-hidden="true" />}
+            title="Observação para o restaurante"
+            value={notes.trim() || undefined}
+          >
+            <Textarea
+              id="order-notes"
+              aria-label="Observação para o restaurante"
+              rows={3}
+              placeholder="Ex: sem cebola, ponto da carne"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </OptionalRow>
+          <OptionalRow
+            icon={<CalendarClock size={18} aria-hidden="true" />}
+            title="Agendar para depois"
+            value={
+              scheduledFor
+                ? new Date(scheduledFor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+                : undefined
+            }
+          >
+            <div className="coupon-row">
+              <input
+                type="datetime-local"
+                className="ui-input"
+                aria-label="Data e hora do pedido"
+                value={scheduledFor}
+                onChange={(event) => setScheduledFor(event.target.value)}
+                // Limites calculados ao abrir o campo: na renderização o
+                // horário do servidor e o do celular não bateriam.
+                onFocus={(event) => {
+                  event.currentTarget.min = toDatetimeLocal(new Date(Date.now() + 30 * 60 * 1000));
+                  event.currentTarget.max = toDatetimeLocal(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+                }}
+              />
+              {scheduledFor && (
+                <Button type="button" variant="secondary" size="sm" onClick={() => setScheduledFor('')}>
+                  Quero agora
+                </Button>
+              )}
+            </div>
+          </OptionalRow>
+        </div>
 
+        <div className="checkout-section">
+          <div className="summary-line">
+            <span>Subtotal</span>
+            <span>{formatCurrency(subtotal)}</span>
+          </div>
+          {deliveryMethod === 'delivery' && (
+            <div className="summary-line">
+              <span>Taxa de entrega</span>
+              <span>{deliveryFee > 0 ? formatCurrency(deliveryFee) : 'Grátis'}</span>
+            </div>
+          )}
           {discount > 0 && (
             <div className="summary-line">
               <span>Desconto</span>
@@ -486,11 +611,11 @@ export default function CheckoutClient({
             </div>
           )}
           <div className="summary-line total" style={{ marginBottom: 'var(--space-5)' }}>
-            <span>Total do pedido</span>
+            <span>Total</span>
             <span>{formatCurrency(total)}</span>
           </div>
           <Button variant="primary" fullWidth size="lg" onClick={handleSubmit} loading={submitting}>
-            Confirmar Pedido
+            {paymentMethod === 'pix' ? 'Confirmar e pagar com Pix' : 'Confirmar pedido'}
           </Button>
         </div>
       </main>

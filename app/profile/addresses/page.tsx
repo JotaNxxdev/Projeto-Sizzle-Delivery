@@ -2,11 +2,10 @@ import { redirect } from 'next/navigation';
 import { MapPinned } from 'lucide-react';
 import { getCurrentProfile } from '@/lib/auth';
 import { getAddressesForUser } from '@/lib/addresses';
-import { createAddress, deleteAddress, setDefaultAddress } from './actions';
+import { deleteAddress, setDefaultAddress } from './actions';
+import NewAddressForm from './NewAddressForm';
 import BackButton from '@/components/BackButton';
 import ConfirmSubmitButton from '@/components/ConfirmSubmitButton';
-import Input from '@/components/ui/Input';
-import Checkbox from '@/components/ui/Checkbox';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import EmptyState from '@/components/ui/EmptyState';
@@ -78,21 +77,7 @@ export default async function AddressesPage({
         )}
 
         <h2 style={{ marginTop: 'var(--space-8)' }}>Novo endereço</h2>
-        <form action={createAddress} className="checkout-form">
-          <Input label="Nome do endereço" id="label" name="label" placeholder="Ex: Casa, Trabalho" defaultValue="Casa" />
-          <Input label="Rua" id="street" name="street" required />
-          <div className="form-row">
-            <Input label="Número" id="streetNumber" name="streetNumber" required />
-            <Input label="Complemento" id="complement" name="complement" placeholder="Apto, bloco... (opcional)" />
-          </div>
-          <Input label="Bairro" id="neighborhood" name="neighborhood" required />
-          <Input label="Cidade" id="city" name="city" required />
-          <Input label="Ponto de referência" id="referencePoint" name="referencePoint" placeholder="Opcional" />
-          <Checkbox name="isDefault" label="Definir como endereço padrão" className="address-default-checkbox" />
-          <Button type="submit" variant="primary" fullWidth size="lg">
-            Salvar endereço
-          </Button>
-        </form>
+        <NewAddressForm />
       </main>
     </div>
   );
