@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createAuthBrowserClient } from '@/lib/supabase-auth-browser';
-import { safeNextPath } from '@/lib/safe-next';
+import { afterLoginPath, safeNextPath } from '@/lib/safe-next';
 import GoogleSignInButton from '@/components/GoogleSignInButton';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
@@ -31,7 +31,7 @@ export default function LoginForm({ googleClientId }: { googleClientId: string |
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) throw signInError;
 
-      router.push(next);
+      router.push(afterLoginPath(next));
       router.refresh();
     } catch (err) {
       console.error('[Sizzle] Erro ao entrar:', err);

@@ -8,6 +8,7 @@ import SignOutButton from '@/components/SignOutButton';
 import PushNotificationToggle from '@/components/PushNotificationToggle';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import { formatPhone } from '@/lib/phone';
 import { updateMyProfile } from './actions';
 import type { CurrentProfile } from '@/lib/auth';
 import { useToast } from '@/contexts/ToastContext';
@@ -25,7 +26,7 @@ export default function ProfileClient({ profile }: { profile: CurrentProfile }) 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(profile.fullName ?? '');
-  const [phone, setPhone] = useState(profile.phone ?? '');
+  const [phone, setPhone] = useState(formatPhone(profile.phone ?? ''));
   const [avatarPreview, setAvatarPreview] = useState(profile.avatarUrl ?? '/default-user.svg');
   const [newAvatar, setNewAvatar] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -88,15 +89,6 @@ export default function ProfileClient({ profile }: { profile: CurrentProfile }) 
       </header>
 
       <main className="profile-content">
-        <div className="user-input-group" style={{ textAlign: 'center' }}>
-          <p style={{ margin: 0 }}>
-            Logado como <strong>{profile.email}</strong>
-          </p>
-          <p style={{ margin: 'var(--space-1) 0 var(--space-3)', color: 'var(--color-text-muted)' }}>{ROLE_LABEL[profile.role]}</p>
-          <SignOutButton />
-          <PushNotificationToggle />
-        </div>
-
         {(profile.role === 'admin' || profile.role === 'restaurant_owner' || profile.role === 'courier') && (
           <div className="user-input-group" style={{ width: '100%', maxWidth: 400 }}>
             {profile.role === 'admin' && (
@@ -145,7 +137,7 @@ export default function ProfileClient({ profile }: { profile: CurrentProfile }) 
               type="tel"
               placeholder="(00) 00000-0000"
               value={phone}
-              onChange={(event) => setPhone(event.target.value)}
+              onChange={(event) => setPhone(formatPhone(event.target.value))}
             />
             <Button variant="primary" fullWidth onClick={handleSave} loading={saving || uploadingAvatar}>
               {uploadingAvatar ? 'Enviando foto...' : saved ? 'Salvo!' : 'Salvar alterações'}
@@ -155,18 +147,26 @@ export default function ProfileClient({ profile }: { profile: CurrentProfile }) 
 
         <ul className="profile-menu">
           <li>
-            <a href="/orders">Histórico de Pedidos</a>
+            <Link href="/orders">Histórico de Pedidos</Link>
           </li>
           <li>
-            <a href="/favorites">Meus Favoritos</a>
+            <Link href="/favorites">Meus Favoritos</Link>
           </li>
           <li>
-            <a href="/profile/addresses">Meus Endereços</a>
-          </li>
-          <li>
-            <a href="#">Configurações</a>
+            <Link href="/profile/addresses">Meus Endereços</Link>
           </li>
         </ul>
+
+        {/* Fora do user-input-group: o estilo de campo de lá deforma o interruptor. */}
+        <PushNotificationToggle />
+
+        <div className="user-input-group" style={{ textAlign: 'center' }}>
+          <p style={{ margin: 0 }}>
+            Logado como <strong>{profile.email}</strong>
+          </p>
+          <p style={{ margin: 'var(--space-1) 0 var(--space-3)', color: 'var(--color-text-muted)' }}>{ROLE_LABEL[profile.role]}</p>
+          <SignOutButton />
+        </div>
       </main>
     </div>
   );

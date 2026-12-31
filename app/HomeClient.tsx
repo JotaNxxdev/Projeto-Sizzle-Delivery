@@ -2,21 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Search, Star, Sparkles, Plus, UtensilsCrossed, Pizza, Beef, Fish } from 'lucide-react';
+import { MapPin, Search, Star, Sparkles, Plus, UtensilsCrossed, Pizza, Beef, Fish, IceCreamCone } from 'lucide-react';
 import type { MenuItem, Restaurant, SelectedOption } from '@/lib/types';
 import type { ActivePromotion } from '@/lib/promotions';
 import type { PopularMenuItem } from '@/lib/restaurants';
+import { matchesCategory, type CategoryId } from '@/lib/categories';
 import { formatCurrency } from '@/lib/format';
 import { useCart } from '@/contexts/CartContext';
 import FavoriteButton from '@/components/FavoriteButton';
 import EmptyState from '@/components/ui/EmptyState';
 import MenuItemOptionsModal from '@/components/MenuItemOptionsModal';
 
-const CATEGORIES = [
+const CATEGORIES: { id: CategoryId; label: string; Icon: typeof Pizza }[] = [
   { id: 'pizza', label: 'Pizzas', Icon: Pizza },
   { id: 'lanches', label: 'Lanches', Icon: Beef },
   { id: 'japonesa', label: 'Japonesa', Icon: Fish },
   { id: 'brasileira', label: 'Brasileira', Icon: UtensilsCrossed },
+  { id: 'doces', label: 'Doces', Icon: IceCreamCone },
 ];
 
 export default function HomeClient({
@@ -29,7 +31,7 @@ export default function HomeClient({
   popularItems: PopularMenuItem[];
 }) {
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<CategoryId | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const { addItem } = useCart();
   const [optionsModalPick, setOptionsModalPick] = useState<PopularMenuItem | null>(null);
@@ -117,17 +119,23 @@ export default function HomeClient({
   const filteredRestaurants = useMemo(() => {
     const term = search.trim().toLowerCase();
     return restaurants.filter((restaurant) => {
-      const matchesCategory = !activeCategory || restaurant.category === activeCategory;
+      const inCategory = !activeCategory || matchesCategory(restaurant.category, activeCategory);
       const matchesSearch =
         !term ||
         restaurant.name.toLowerCase().includes(term) ||
         restaurant.category.toLowerCase().includes(term) ||
         restaurant.menu.some((item) => item.name.toLowerCase().includes(term));
-      return matchesCategory && matchesSearch;
+      return inCategory && matchesSearch;
     });
   }, [restaurants, search, activeCategory]);
 
-  function toggleCategory(categoryId: string) {
+  // Botão que não leva a restaurante nenhum só atrapalha.
+  const visibleCategories = useMemo(
+    () => CATEGORIES.filter((category) => restaurants.some((restaurant) => matchesCategory(restaurant.category, category.id))),
+    [restaurants]
+  );
+
+  function toggleCategory(categoryId: CategoryId) {
     setActiveCategory((prev) => (prev === categoryId ? null : categoryId));
   }
 
@@ -175,7 +183,7 @@ export default function HomeClient({
         )}
 
         <section className="category-list">
-          {CATEGORIES.map((category) => (
+          {visibleCategories.map((category) => (
             <div
               key={category.id}
               className={`category-item${activeCategory === category.id ? ' active' : ''}`}

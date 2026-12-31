@@ -16,3 +16,8 @@ export function safeNextPath(value: string | null | undefined): string {
     return '/';
   }
 }
+
+// Sem destino definido, /auth/home escolhe a tela certa pelo papel da conta.
+export function afterLoginPath(next: string): string {
+  return next === '/' ? '/auth/home' : next;
+}

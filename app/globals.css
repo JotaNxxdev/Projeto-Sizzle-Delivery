@@ -1142,7 +1142,7 @@ h2 {
 }
 
 .push-toggle {
-    margin-top: var(--space-3);
+    margin: var(--space-3) 0;
     justify-content: center;
 }
 
