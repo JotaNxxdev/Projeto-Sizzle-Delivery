@@ -15,7 +15,13 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 // variant="prompt": convite que só aparece pra quem ainda pode ativar, usado
 // enquanto há pedido em andamento. O padrão é o interruptor do Perfil.
-export default function PushNotificationToggle({ variant = 'switch' }: { variant?: 'switch' | 'prompt' }) {
+export default function PushNotificationToggle({
+  variant = 'switch',
+  promptText = 'Quer saber quando o pedido mudar de etapa?',
+}: {
+  variant?: 'switch' | 'prompt';
+  promptText?: string;
+}) {
   const { showToast } = useToast();
   const [supported, setSupported] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
@@ -102,7 +108,7 @@ export default function PushNotificationToggle({ variant = 'switch' }: { variant
     return (
       <div className="push-prompt">
         <Bell size={20} aria-hidden="true" />
-        <span>Quer saber quando o pedido mudar de etapa?</span>
+        <span>{promptText}</span>
         <Button type="button" variant="secondary" size="sm" onClick={handleSubscribe} loading={loading}>
           Me avise
         </Button>

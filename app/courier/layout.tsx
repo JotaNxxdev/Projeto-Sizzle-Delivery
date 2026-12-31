@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { getCurrentProfile } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,9 @@ export default async function CourierLayout({ children }: { children: React.Reac
       <div className="screen">
         <header className="app-header-menu">
           <h1>Painel do Entregador</h1>
+            <Link href="/profile" className="header-link">
+              Perfil
+            </Link>
         </header>
         <main className="app-main-menu">
           <p className="empty-state">
@@ -29,6 +33,9 @@ export default async function CourierLayout({ children }: { children: React.Reac
     <div className="screen">
       <header className="app-header-menu">
         <h1>Painel do Entregador</h1>
+            <Link href="/profile" className="header-link">
+              Perfil
+            </Link>
       </header>
       <main className="app-main-menu">{children}</main>
     </div>

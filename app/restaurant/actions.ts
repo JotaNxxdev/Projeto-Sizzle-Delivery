@@ -453,6 +453,10 @@ export async function assignCourierToOrder(formData: FormData) {
 
   if (error) fail('/restaurant/orders', 'Não foi possível atribuir o entregador.');
 
+  if (courierId) {
+    await sendPushToUser(courierId, { title: 'Nova entrega para você', body: 'Toque para ver o endereço.', url: '/courier' });
+  }
+
   revalidatePath('/restaurant');
   revalidatePath('/restaurant/orders');
 }
