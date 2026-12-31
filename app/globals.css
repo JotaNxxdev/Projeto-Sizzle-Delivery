@@ -1072,6 +1072,18 @@ h2 {
     margin: 0 0 var(--space-6);
 }
 
+/* Altura reservada: o botão é desenhado pelo Google depois que a página
+   carrega, e sem isso o formulário pularia. */
+.google-button {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+}
+
+.google-button[hidden] {
+    display: none;
+}
+
 .auth-divider {
     display: flex;
     align-items: center;
