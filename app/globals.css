@@ -1072,6 +1072,23 @@ h2 {
     margin: 0 0 var(--space-6);
 }
 
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-5) 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background-color: var(--color-border);
+}
+
 .auth-footer {
     text-align: center;
     margin-top: var(--space-5);
